@@ -1,0 +1,3053 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Outil métré AO V2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --desk: #DDE1E7;
+    --desk-deep: #CBD1DA;
+    --paper: #FFFFFF;
+    --ink: #1E2533;
+    --ink-soft: #5A6475;
+    --accent: #2D5BA8;
+    --accent-ink: #FFFFFF;
+    --bar: rgba(255,255,255,0.86);
+    --line: #C3CAD4;
+    --page-shadow: 0 1px 2px rgba(30,37,51,.12), 0 6px 18px rgba(30,37,51,.10);
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --desk: #1C2029; --desk-deep: #252B36; --paper: #FFFFFF;
+      --ink: #E7EAF0; --ink-soft: #9AA3B2; --accent: #7FA6EA; --accent-ink: #10151F;
+      --bar: rgba(28,32,41,.88); --line: #353C49;
+      --page-shadow: 0 1px 2px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --desk: #1C2029; --desk-deep: #252B36; --paper: #FFFFFF;
+    --ink: #E7EAF0; --ink-soft: #9AA3B2; --accent: #7FA6EA; --accent-ink: #10151F;
+    --bar: rgba(28,32,41,.88); --line: #353C49;
+    --page-shadow: 0 1px 2px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: inherit; }
+  html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body {
+    margin: 0; min-height: 100%;
+    background: var(--desk); color: var(--ink);
+    font-family: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px; line-height: 1.5;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Écran d'accueil */
+  .welcome {
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 28px; padding: 24px;
+  }
+  .saved { width: min(460px, 100%); }
+  .saved h2 { font-size: 1rem; font-weight: 600; margin: 0 0 8px; }
+  .saved ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .saved li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--bar); }
+  .saved li + li { border-top: 1px solid var(--line); }
+  .saved .meta { flex: 1; min-width: 0; }
+  .saved .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .saved .date { font-size: .85rem; color: var(--ink-soft); }
+  .saved .resume { padding: 7px 14px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; cursor: pointer; }
+  .saved .forget { padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; cursor: pointer; font-size: .88rem; }
+  .saved .forget.confirm { border-color: #B42318; color: #B42318; }
+  .save-state { font-size: .85rem; color: var(--ink-soft); white-space: nowrap; }
+  .save-state.dirty { color: #B45309; font-weight: 500; }
+  .save-btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px;
+    border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+    font-weight: 600; cursor: pointer;
+  }
+  .save-btn:hover { filter: brightness(1.08); }
+  /* Le bandeau principal (et ses menus) passe devant le bandeau d'outils */
+  .toolbar-main { position: relative; z-index: 2; }
+  .toolbar-edit { position: relative; z-index: 1; }
+  .home { position: relative; flex: none; }
+  .home-pop {
+    position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 250px; padding: 12px;
+    background: #fff; color: #1E2533; border: 1px solid #C3CAD4; border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(30,37,51,.18);
+  }
+  .home-pop p { margin: 0 0 10px; font-size: .9rem; }
+  .home-pop .row { display: flex; flex-direction: column; gap: 6px; }
+  .home-pop button {
+    padding: 7px 12px; border-radius: 999px; font: inherit; font-size: .88rem; cursor: pointer;
+    border: 1px solid #C3CAD4; background: #fff; color: #1E2533;
+  }
+  .home-pop button.go { background: #2D5BA8; border-color: #2D5BA8; color: #fff; font-weight: 600; }
+  .xmenu { position: relative; }
+  .xmenu-btn { display: inline-flex; align-items: center; gap: 6px; }
+  .xmenu-btn[aria-expanded="true"] { background: var(--desk-deep); }
+  .xmenu-panel {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 290px; padding: 6px;
+    background: #fff; color: #1E2533; border: 1px solid #C3CAD4; border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(30,37,51,.18);
+  }
+  .xmenu-panel > button {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+    padding: 9px 11px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer;
+  }
+  .xmenu-panel > button:hover, .xmenu-panel > button:focus-visible { background: #EEF1F5; outline: none; }
+  .xmenu-panel > button:disabled { opacity: .45; cursor: default; background: transparent; }
+  .xmenu-panel strong { font-size: .93rem; font-weight: 600; }
+  .xmenu-panel span { font-size: .82rem; color: #5A6475; line-height: 1.35; }
+  .xmenu-panel > button + button { margin-top: 2px; }
+  .xmenu-status {
+    margin: 6px 4px 2px; padding: 9px 10px; border-radius: 8px; background: #F3F5F8;
+    font-size: .85rem; line-height: 1.4; color: #1E2533;
+  }
+  .xmenu-status.error { background: #FDECEA; color: #8A1C12; }
+  .xmenu-status .row { display: flex; gap: 6px; margin-top: 8px; }
+  .xmenu-status button {
+    padding: 5px 12px; border-radius: 999px; font: inherit; font-size: .85rem; cursor: pointer;
+    border: 1px solid #C3CAD4; background: #fff; color: #1E2533;
+  }
+  .xmenu-status button.go { background: #2D5BA8; border-color: #2D5BA8; color: #fff; font-weight: 600; }
+  .save-btn:disabled { background: transparent; color: var(--ink-soft); border: 1px solid var(--line); cursor: default; filter: none; }
+  .drop {
+    width: min(460px, 100%);
+    padding: 48px 32px 40px;
+    border: 2px dashed var(--line); border-radius: 18px;
+    text-align: center;
+    transition: border-color .15s, background .15s;
+  }
+  .drop.over { border-color: var(--accent); background: var(--desk-deep); }
+  .sheet {
+    width: 72px; height: 92px; margin: 0 auto 28px; position: relative;
+    background: var(--paper); border-radius: 4px; box-shadow: var(--page-shadow);
+  }
+  .sheet::before, .sheet::after {
+    content: ""; position: absolute; left: 14px; right: 14px; height: 4px;
+    border-radius: 2px; background: #D5DAE2;
+  }
+  .sheet::before { top: 22px; box-shadow: 0 12px 0 #D5DAE2, 0 24px 0 #D5DAE2; }
+  .sheet::after { top: 70px; right: 34px; }
+  .drop h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 6px; letter-spacing: -.01em; }
+  .drop p { margin: 0 0 28px; color: var(--ink-soft); }
+  .primary {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 13px 26px; border: 0; border-radius: 999px; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink);
+    font-weight: 600; font-size: 1rem;
+  }
+  .primary:hover { filter: brightness(1.08); }
+  .error { margin-top: 18px; color: #C0392B; font-size: .95rem; min-height: 1.5em; }
+
+  /* Barre d'outils */
+  .bars { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
+  .toolbar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 10px 16px;
+    background: var(--bar); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .filename {
+    flex: 1 1 160px; min-width: 0; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .group { display: flex; align-items: center; gap: 4px; }
+  .icon {
+    width: 36px; height: 36px; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 10px; background: transparent; cursor: pointer;
+  }
+  .icon:hover:not(:disabled) { background: var(--desk-deep); }
+  .icon:disabled { opacity: .4; cursor: default; }
+  .icon svg { width: 18px; height: 18px; }
+  .readout { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink-soft); font-size: .95rem; }
+  .readout input {
+    width: 3.2em; text-align: center; font: inherit; color: var(--ink);
+    background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 4px 2px;
+  }
+  .secondary {
+    padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px;
+    background: transparent; cursor: pointer; font-weight: 500;
+  }
+  .secondary:hover { background: var(--desk-deep); }
+  #addBox, #lineTD, #lineDer, #lineRJ45 { display: inline-flex; align-items: center; gap: 8px; }
+  #addBox[aria-pressed="true"], #lineTD[aria-pressed="true"], #lineDer[aria-pressed="true"], #lineRJ45[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .toolbar-edit { padding-top: 8px; padding-bottom: 8px; }
+  .sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; flex: none; }
+  .tool-group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .tool-group:empty { display: none; }
+  #implBtn { display: inline-flex; align-items: center; gap: 8px; }
+  .tool { display: inline-flex; align-items: center; gap: 8px; }
+  .tool[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  /* Objets d'implantation posés sur le plan */
+  .obj {
+    position: absolute; width: 22px; height: 22px; transform: translate(-50%, -50%);
+    color: #111827; touch-action: none;
+  }
+  /* déplacement des symboles : seulement en mode Implantation */
+  body.tool-impl .obj, body.tool-impl .jbox { cursor: grab; }
+  /* mise en évidence : seulement en mode Distribution, sauf RJ et BP */
+  body.tool-dist .obj:not([data-kind="bp"]):not([data-kind^="rj"]) { cursor: pointer; }
+  .obj.hl { color: #C2410C; }
+  .obj.hl svg { filter: drop-shadow(0 0 2px #FB923C) drop-shadow(0 0 5px #F59E0B); }
+  /* appareillages tagués (vert) et TAG consulté (bleu) */
+  .obj.tagged { color: #15803D; }
+  .obj.tagged svg { filter: drop-shadow(0 0 2px #4ADE80) drop-shadow(0 0 5px #22C55E); }
+  .obj.tagsel { color: #1D4ED8; }
+  .obj.tagsel svg { filter: drop-shadow(0 0 2px #60A5FA) drop-shadow(0 0 5px #3B82F6); }
+  body.tool-dist .obj.tagged, body.tool-dist .obj.tagsel { cursor: pointer; }
+  #lierBtn:disabled { opacity: .5; cursor: default; }
+  .tag-wrap { position: relative; }
+  .tag-pop {
+    position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 260px; padding: 12px;
+    display: flex; flex-direction: column; gap: 8px; color-scheme: light;
+    background: #fff; color: #1E2533; border: 1px solid #C3CAD4; border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(30,37,51,.18);
+  }
+  .tag-pop-title { font-size: .9rem; color: #5A6475; }
+  .tag-pop-title strong { color: #15803D; font-size: 1rem; }
+  .tag-pop label { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; font-weight: 500; }
+  .tag-pop input {
+    font: inherit; font-weight: 400; padding: 6px 9px; border: 1px solid #C3CAD4; border-radius: 8px;
+    background: #fff; color: #1E2533;
+  }
+  .tag-pop .row { display: flex; gap: 6px; margin-top: 4px; }
+  .tag-pop .row button {
+    padding: 6px 12px; border-radius: 999px; font: inherit; font-size: .88rem; cursor: pointer;
+    border: 1px solid #C3CAD4; background: #fff; color: #1E2533;
+  }
+  .tag-pop .row .go { background: #2D5BA8; border-color: #2D5BA8; color: #fff; font-weight: 600; }
+  .tag-info {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 5px 12px; border-radius: 999px; font-size: .9rem;
+    background: #DBEAFE; color: #1E3A8A;
+  }
+  .tag-info strong { font-size: 1rem; }
+  .tag-edit {
+    display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0 -6px 0 -4px; padding: 0;
+    border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer;
+  }
+  .tag-edit:hover { background: rgba(30,58,138,.12); }
+  .tag-edit svg { width: 14px; height: 14px; }
+  .jbox.cab-src { outline: 2px solid #1E3A8A; outline-offset: 4px; box-shadow: 0 0 0 7px rgba(30,58,138,.18); }
+  .tag-info span b { font-weight: 600; }
+  .tag-info.warn { background: #FEF3C7; color: #92400E; }
+  #tagDelBtn { color: #B42318; border-color: #E8B4AE; }
+  #tagDelBtn:hover { background: #FDECEA; }
+  #tagDelBtn.confirm { background: #B42318; border-color: #B42318; color: #fff; font-weight: 600; }
+  .obj svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .obj.dragging { cursor: grabbing; }
+  .obj.ctx-target { outline: 2px dashed #B42318; outline-offset: 2px; border-radius: 50%; }
+  body.placing .obj { pointer-events: none; }
+  /* Câblage : les symboles restent cliquables pour terminer un câble */
+  body.mode-cable .obj { pointer-events: auto; cursor: pointer; }
+  body.mode-cable .jbox { cursor: pointer; }
+  .cab-line { stroke: #1E3A8A; stroke-width: 2; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .cab-preview { stroke: #1E3A8A; stroke-width: 2; stroke-dasharray: 6 4; opacity: .7; }
+  /* Commun : noir, deux fois plus épais */
+  .cab-line.common { stroke: #000; stroke-width: 4; }
+  .cab-preview.common { stroke: #000; stroke-width: 4; }
+  .td-vertex[data-kind="cab"] { border-color: #1E3A8A; }
+  .td-vertex[data-kind="common"] { border-color: #000; }
+  /* TAG consulté : boîtes, câbles et communs qui le portent */
+  .cab-line.tagsel { stroke: #2563EB; stroke-width: 4; }
+  .cab-line.common.tagsel { stroke: #1D4ED8; stroke-width: 6; }
+  .jbox.tagsel { border-color: #1D4ED8; box-shadow: 0 0 0 3px rgba(59,130,246,.55), 0 0 10px 4px rgba(59,130,246,.45); }
+  .jbox.tagsel::before, .jbox.tagsel::after { background: #1D4ED8; }
+  .jbox.tagsel span { color: #1D4ED8; }
+  /* mises en évidence visibles seulement en Implantation ou Distribution */
+  body:not(.tool-impl):not(.tool-dist) .obj.hl,
+  body:not(.tool-impl):not(.tool-dist) .obj.tagged,
+  body:not(.tool-impl):not(.tool-dist) .obj.tagsel { color: #111827; }
+  body:not(.tool-impl):not(.tool-dist) .obj.hl svg,
+  body:not(.tool-impl):not(.tool-dist) .obj.tagged svg,
+  body:not(.tool-impl):not(.tool-dist) .obj.tagsel svg { filter: none; }
+  .hint { font-size: .9rem; color: var(--ink-soft); }
+
+  .page { position: relative; }
+  .overlay { position: absolute; inset: 0; }
+  body.placing .overlay { cursor: crosshair; user-select: none; -webkit-user-select: none; }
+  .jbox {
+    position: absolute; transform: translate(-50%, -50%);
+    width: 26px; height: 26px; padding: 0;
+    border: 2px solid #4C1D95; border-radius: 3px;
+    background: rgba(255,255,255,.9); cursor: default; touch-action: none;
+  }
+  .jbox::before, .jbox::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 2px;
+    background: #4C1D95; transform: translate(-50%,-50%) rotate(45deg);
+  }
+  .jbox::after { transform: translate(-50%,-50%) rotate(-45deg); }
+  .jbox span {
+    position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%);
+    font-size: 12px; font-weight: 600; color: #4C1D95; white-space: nowrap;
+    background: rgba(255,255,255,.85); padding: 0 4px; border-radius: 3px; pointer-events: none;
+  }
+  .lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .td-line { stroke: #4C1D95; stroke-width: 2; fill: none; stroke-linejoin: round; }
+  .td-line.der, .td-preview.der { stroke: var(--c, #00B8B8); }
+  .td-end[data-kind="der"] { background: var(--c, #00B8B8); border-radius: 2px; }
+  .td-vertex[data-kind="der"] { border-color: var(--c, #00B8B8); }
+
+  /* Bouton dérivation + menu de câble rattaché */
+  .split { display: inline-flex; align-items: stretch; }
+  .split.open #lineDer { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .cable {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 0 10px 0 12px; border: 1px solid var(--accent); border-left: 0;
+    border-radius: 0 999px 999px 0; background: var(--paper); color: #1E2533;
+  }
+  .cable .swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--c); flex: none; }
+  .cable select {
+    font: inherit; font-weight: 500; color: #1E2533; background: #fff;
+    border: 0; padding: 7px 2px; cursor: pointer;
+  }
+  /* Ces éléments ont un fond blanc fixe : on force les contrôles natifs
+     (listes, champs, sélecteur de couleur) en thème clair, sinon Firefox
+     en thème sombre affiche une liste sombre avec un texte sombre illisible */
+  .cable, .calc, .ctx, .xmenu-panel, .home-pop { color-scheme: light; }
+  .cable option { background: #fff; color: #1E2533; }
+  .split.alim #cablePicker { border-radius: 0; }
+  #sectionPicker { padding-left: 8px; border-left: 1px solid var(--line); }
+  .end-label {
+    position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+    font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--c, #7F1D1D);
+    background: rgba(255,255,255,.9); padding: 0 4px; border-radius: 3px; pointer-events: none;
+  }
+  .cable select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+  .td-preview { stroke: #4C1D95; stroke-width: 2; stroke-dasharray: 6 4; opacity: .7; }
+  .td-vertex {
+    position: absolute; width: 9px; height: 9px; background: #fff; border: 2px solid #4C1D95;
+    transform: translate(-50%, -50%); cursor: grab; touch-action: none;
+  }
+  .td-vertex::before { content: ""; position: absolute; inset: -10px; }
+  .td-vertex.dragging { cursor: grabbing; }
+  body.placing .td-vertex { pointer-events: none; }
+  .td-end {
+    position: absolute; width: 10px; height: 10px; border-radius: 50%;
+    background: #4C1D95; border: 2px solid #fff; transform: translate(-50%, -50%);
+    cursor: grab; touch-action: none;
+  }
+  .td-end::before { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
+  .td-end.dragging { cursor: grabbing; box-shadow: 0 0 0 4px rgba(76,29,149,.25); }
+  body.placing .td-end { pointer-events: none; }
+  .jbox.dragging { cursor: grabbing; }
+  .jbox.selected { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  /* Zone de lecture */
+  .viewer { padding: 28px 16px 64px; overflow-x: auto; }
+  /* Le conteneur prend la largeur du plus large plan : centré quand il tient,
+     sinon il déborde vers la droite et tout le plan reste accessible au défilement */
+  .pages { display: flex; flex-direction: column; align-items: center; gap: 22px; width: max-content; min-width: 100%; }
+  .viewer.panning, .viewer.panning * { cursor: grabbing !important; user-select: none; }
+  .page {
+    background: var(--paper); box-shadow: var(--page-shadow);
+    border-radius: 2px; max-width: none;
+  }
+  .page canvas { display: block; }
+  .loading { text-align: center; color: var(--ink-soft); padding: 40px 0; }
+
+  /* Fenêtre flottante Calcul */
+  .calc {
+    position: fixed; right: 16px; top: var(--calc-top, 130px); z-index: 6;
+    width: 270px; max-width: calc(100vw - 32px);
+    max-height: calc(100vh - var(--calc-top, 130px) - 16px - env(safe-area-inset-bottom, 0px));
+    display: flex; flex-direction: column;
+    background: var(--paper); color: #1E2533;
+    border: 1px solid #C3CAD4; border-radius: 14px;
+    box-shadow: 0 2px 6px rgba(30,37,51,.12), 0 12px 32px rgba(30,37,51,.16);
+  }
+  .calc > header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 10px 10px 16px; border-bottom: 1px solid #E3E7ED;
+  }
+  .calc.collapsed > header { border-bottom: 0; }
+  .calc h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+  .calc .icon { width: 30px; height: 30px; border-color: #D5DAE2; color: #1E2533; }
+  .calc .icon:hover { background: #EEF1F5; }
+  .calc-body { padding: 14px 16px 16px; overflow-y: auto; }
+  .calc.collapsed .calc-body { display: none; }
+  .calc p { margin: 0 0 12px; font-size: .92rem; color: #5A6475; line-height: 1.45; }
+  .calc .primary { padding: 9px 18px; font-size: .95rem; background: #2D5BA8; color: #fff; }
+  .calc .secondary { font-size: .88rem; padding: 6px 12px; border-color: #C3CAD4; color: #1E2533; }
+  .calc .secondary:hover { background: #EEF1F5; }
+  .measure-input { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+  .measure-input label { font-size: .92rem; font-weight: 500; }
+  .measure-input .row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .measure-input input {
+    width: 100%; font: inherit; padding: 7px 10px; border: 1px solid #C3CAD4; border-radius: 8px;
+    color: #1E2533; background: #fff;
+  }
+  .measure-input .actions { display: flex; gap: 8px; }
+  .calc .scale { font-size: .85rem; }
+  .calc-list { list-style: none; margin: 0 0 12px; padding: 0; }
+  .calc-list li {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    padding: 7px 0; border-bottom: 1px solid #EEF1F5; font-size: .95rem;
+  }
+  .calc-list .bd { font-weight: 600; color: #4C1D95; }
+  .calc-list .len { font-variant-numeric: tabular-nums; }
+  .calc-list .none { color: #8A93A3; font-size: .88rem; }
+  .calc-list li.total { border-bottom: 0; border-top: 1px solid #C3CAD4; font-weight: 600; margin-top: 2px; }
+  .calc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .calc .extra { display: inline-flex; align-items: center; gap: 4px; font-size: .88rem; color: #5A6475; }
+  .calc .extra input {
+    width: 4.2em; font: inherit; padding: 3px 6px; text-align: right;
+    border: 1px solid #C3CAD4; border-radius: 6px; color: #1E2533; background: #fff;
+  }
+  .rj-line { stroke: #007A33; stroke-width: 2; fill: none; stroke-linejoin: round; }
+  .rj-preview { stroke: #007A33; stroke-width: 2; stroke-dasharray: 6 4; opacity: .7; }
+  .td-end[data-kind="rj"] { background: #007A33; }
+  .td-vertex[data-kind="rj"] { border-color: #007A33; }
+  .td-end[data-kind="rj"] .end-label { color: #007A33; }
+  .mes-line { stroke: var(--c); stroke-width: 2; fill: none; stroke-dasharray: 8 5; stroke-linejoin: round; }
+  .mes-preview { stroke: var(--c); stroke-width: 2; stroke-dasharray: 3 4; opacity: .7; }
+  .td-end[data-kind="mes"] { background: var(--c); }
+  .td-vertex[data-kind="mes"] { border-color: var(--c); }
+  .td-end[data-kind="mes"] .end-label { color: var(--c); }
+  #lineRJ45, #lineMes { display: inline-flex; align-items: center; gap: 8px; }
+  #lineMes[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .split.open > .secondary { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .picker { gap: 8px; padding: 0 12px 0 8px; font-size: .88rem; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .picker input[type="color"] {
+    width: 28px; height: 28px; padding: 0; border: 1px solid #C3CAD4; border-radius: 6px;
+    background: none; cursor: pointer;
+  }
+  .picker input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+  .picker input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
+  .picker input[type="color"]::-moz-color-swatch { border: 0; border-radius: 4px; }
+  .calc-sub { margin: 4px 0 4px; font-size: .9rem; font-weight: 600; color: #1E2533; }
+  .calc-list .cat { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .calc-list .cat i { width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+  .calc-empty { font-size: .9rem; color: #8A93A3; margin: 0 0 12px; }
+  .measure-line { stroke: #1E2533; stroke-width: 2; stroke-dasharray: 5 4; }
+  .measure-dot {
+    position: absolute; width: 10px; height: 10px; border-radius: 50%;
+    background: #1E2533; border: 2px solid #fff; transform: translate(-50%,-50%); pointer-events: none;
+  }
+  @media (max-width: 560px) { .calc { width: 230px; } }
+
+  /* Menu contextuel */
+  .ctx {
+    position: fixed; z-index: 20; min-width: 190px; padding: 4px;
+    background: #fff; color: #1E2533; border: 1px solid #C3CAD4; border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(30,37,51,.18);
+  }
+  .ctx .ctx-title { padding: 6px 10px 4px; font-size: .8rem; color: #5A6475; }
+  .ctx .ctx-len {
+    display: flex; justify-content: space-between; gap: 12px; align-items: baseline;
+    margin: 0 4px 4px; padding: 6px 6px 8px; border-bottom: 1px solid #EEF1F5; font-size: .92rem;
+  }
+  .ctx .ctx-len strong { font-variant-numeric: tabular-nums; font-size: 1rem; }
+  .ctx .ctx-len small { display: block; font-size: .78rem; color: #5A6475; }
+  .ctx button {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+    color: #B42318; font-size: .92rem; font-weight: 500;
+  }
+  .ctx button:hover, .ctx button:focus-visible { background: #FDECEA; outline: none; }
+  .ctx-target { stroke-width: 5 !important; }
+  .jbox.ctx-target { outline: 2px dashed #B42318; outline-offset: 3px; }
+
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (max-width: 560px) {
+    .toolbar { gap: 8px; padding: 8px 10px; }
+    .filename { flex-basis: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<main class="welcome" id="welcome">
+  <div class="drop" id="drop">
+    <div class="sheet" aria-hidden="true"></div>
+    <h1>Ouvrir un PDF</h1>
+    <p>Choisissez un fichier sur votre appareil, ou déposez-le ici.</p>
+    <button class="primary" id="pick">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg>
+      Importer un PDF
+    </button>
+    <div class="error" id="error" role="alert"></div>
+  </div>
+  <section class="saved" id="saved" hidden>
+    <h2>Reprendre un travail</h2>
+    <ul id="savedList"></ul>
+  </section>
+</main>
+
+<div id="app" hidden>
+  <div class="bars" id="bars">
+  <header class="toolbar toolbar-main">
+    <div class="home">
+      <button class="icon" id="homeBtn" aria-label="Revenir à l'accueil" title="Revenir à l'accueil">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>
+      </button>
+      <div class="home-pop" id="homePop" role="dialog" aria-label="Quitter le document" hidden>
+        <p>Des modifications ne sont pas enregistrées.</p>
+        <div class="row">
+          <button class="go" id="homeSave">Enregistrer et quitter</button>
+          <button id="homeLeave">Quitter sans enregistrer</button>
+          <button id="homeCancel">Annuler</button>
+        </div>
+      </div>
+    </div>
+    <div class="filename" id="filename"></div>
+    <span class="save-state" id="saveState" aria-live="polite"></span>
+    <button class="save-btn" id="saveBtn" title="Enregistrer (Ctrl+S)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h8V3"/><path d="M8 21v-7h8v7"/></svg>
+      Enregistrer
+    </button>
+    <div class="xmenu" id="xmenu">
+      <button class="secondary xmenu-btn" id="xmenuBtn" aria-haspopup="true" aria-expanded="false">
+        Export/Import
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="xmenu-panel" id="xmenuPanel" role="menu" hidden>
+        <button role="menuitem" id="exportPdf">
+          <strong>Exporter le PDF annoté</strong>
+          <span>Le plan avec toutes les boîtes, lignes et mesures dessinées dessus</span>
+        </button>
+        <button role="menuitem" id="exportCsv">
+          <strong>Exporter les calculs</strong>
+          <span>Un fichier .csv à ouvrir dans Excel : TAG, nom, calibre, câble et métré</span>
+        </button>
+        <button role="menuitem" id="exportJson">
+          <strong>Exporter les modifications</strong>
+          <span>Un fichier .json avec uniquement les annotations</span>
+        </button>
+        <button role="menuitem" id="importJson">
+          <strong>Importer des modifications</strong>
+          <span>Recharger un fichier .json exporté sur ce plan</span>
+        </button>
+        <div class="xmenu-status" id="xStatus" role="status" hidden></div>
+      </div>
+    </div>
+    <div class="group" aria-label="Navigation">
+      <button class="icon" id="prev" aria-label="Page précédente">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <span class="readout"><input id="pageInput" type="text" inputmode="numeric" aria-label="Numéro de page"> / <span id="pageCount">–</span></span>
+      <button class="icon" id="next" aria-label="Page suivante">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+    </div>
+    <div class="group" aria-label="Zoom">
+      <button class="icon" id="zoomOut" aria-label="Dézoomer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+      </button>
+      <span class="readout" id="zoomLabel">100 %</span>
+      <button class="icon" id="zoomIn" aria-label="Zoomer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="icon" id="fit" aria-label="Ajuster à la largeur">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="toolbar toolbar-edit" aria-label="Outils de plan">
+    <!-- Anciens outils retirés de l'interface (refonte en cours) : gardés masqués
+         pour que les travaux déjà enregistrés se rouvrent sans erreur -->
+    <div class="legacy-tools" hidden>
+    <button class="secondary" id="addBox" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 4l16 16M20 4 4 20"/></svg>
+      Nouvelle boîte
+    </button>
+    <button class="secondary" id="lineTD" aria-pressed="false" hidden>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><path d="M10 10l9 9"/><circle cx="19" cy="19" r="2" fill="currentColor"/></svg>
+      Ligne vers TD
+    </button>
+    <span class="split" id="derSplit" hidden>
+    <button class="secondary" id="lineDer" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><path d="M10 7h6v10h5"/><path d="M16 12h5"/></svg>
+      Ligne dérivation
+    </button>
+    <label class="cable" id="cablePicker" hidden>
+      <span class="swatch" id="cableSwatch" aria-hidden="true"></span>
+      <select id="cableSelect" aria-label="Type de circuit">
+        <option value="ECL">ECL</option>
+        <option value="BAES">BAES</option>
+        <option value="PC">PC</option>
+        <option value="ALIM">ALIM</option>
+      </select>
+    </label>
+    <label class="cable" id="sectionPicker" hidden>
+      <select id="sectionSelect" aria-label="Section du câble d'alimentation">
+        <option value="3G1.5">3G1.5</option>
+        <option value="3G2.5">3G2.5</option>
+        <option value="3G6">3G6</option>
+        <option value="5G1.5">5G1.5</option>
+        <option value="5G2.5">5G2.5</option>
+      </select>
+    </label>
+    </span>
+    <span class="sep" aria-hidden="true"></span>
+    <span class="split" id="rjSplit">
+    <button class="secondary" id="lineRJ45" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14v9h-3v3H8v-3H5z"/><path d="M9 6v3M12 6v3M15 6v3"/></svg>
+      Ligne RJ45
+    </button>
+    <label class="cable" id="rjPicker" hidden>
+      <span class="swatch" aria-hidden="true" style="--c:#007A33"></span>
+      <select id="rjSelect" aria-label="Type de câble RJ45">
+        <option value="1x4P">1x4P</option>
+        <option value="2x4P">2x4P</option>
+      </select>
+    </label>
+    </span>
+    <span class="sep" aria-hidden="true"></span>
+    </div>
+    <div class="tool-group" id="toolsMain">
+    <button class="secondary" id="implBtn">Implantation</button>
+    <button class="secondary" id="distBtn">Distribution</button>
+    <span class="sep" aria-hidden="true"></span>
+    <span class="split" id="mesSplit">
+    <button class="secondary" id="lineMes" aria-pressed="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>
+      Mesure
+    </button>
+    <label class="cable picker" id="mesPalette" hidden>
+      <input type="color" id="mesColor" value="#dc2626" aria-label="Couleur de la mesure">
+      <span id="mesColorCode">#DC2626</span>
+    </label>
+    </span>
+    </div>
+    <div class="tool-group" id="toolsImpl" hidden>
+      <button class="icon" id="implClose" aria-label="Quitter l'implantation" title="Quitter l'implantation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="tool-group" id="implTools">
+        <button class="secondary tool" id="boxBtn" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 4l16 16M20 4 4 20"/></svg>
+          Boite
+        </button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="secondary tool" id="eclBtn" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7"/></svg>
+          ECL
+        </button>
+        <span class="split" id="cmdSplit">
+          <button class="secondary tool" id="cmdBtn" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="15" r="5"/><path d="M12 10V2"/></svg>
+            CMD
+          </button>
+          <label class="cable" id="cmdPicker" hidden>
+            <select id="cmdSelect" aria-label="Type de commande">
+              <option value="inter">Inter</option>
+              <option value="bp">BP</option>
+            </select>
+          </label>
+        </span>
+        <button class="secondary tool" id="baesBtn" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="6.5" width="21" height="11" rx="1"/><path d="M17 12H7M10 9l-3 3 3 3"/></svg>
+          BAES
+        </button>
+        <span class="split" id="pcSplit">
+          <button class="secondary tool" id="pcBtn" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="8" cy="9" r="1.3" fill="currentColor"/><circle cx="16" cy="9" r="1.3" fill="currentColor"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor"/></svg>
+            PC
+          </button>
+          <label class="cable" id="pcPicker" hidden>
+            <select id="pcSelect" aria-label="Nombre de prises">
+              <option value="pc1">1 PC</option>
+              <option value="pc2">2 PC</option>
+              <option value="pc3">3 PC</option>
+              <option value="pc4">4 PC</option>
+            </select>
+          </label>
+        </span>
+        <span class="split" id="rjObjSplit">
+          <button class="secondary tool" id="rjObjBtn" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 8h10v6h-2.5v2.5h-5V14H7z"/></svg>
+            RJ
+          </button>
+          <label class="cable" id="rjObjPicker" hidden>
+            <select id="rjObjSelect" aria-label="Nombre de prises RJ45">
+              <option value="rj1">1 RJ</option>
+              <option value="rj2">2 RJ</option>
+            </select>
+          </label>
+        </span>
+        <button class="secondary tool" id="alimBtn" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="20" r="2" fill="currentColor"/><path d="M10 18l4-6-6-3 5-6"/><path d="M10 3h3.5v3.5"/></svg>
+          ALIM
+        </button>
+      </div>
+    </div>
+    <div class="tool-group" id="toolsDist" hidden>
+      <button class="icon" id="distClose" aria-label="Quitter la distribution" title="Quitter la distribution">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="tag-wrap">
+        <button class="secondary" id="lierBtn" disabled title="Sélectionnez d'abord des appareillages">Lier DISJ</button>
+        <form class="tag-pop" id="tagForm" hidden autocomplete="off">
+          <div class="tag-pop-title">Nouveau TAG <strong id="tagNew">D1</strong> · <span id="tagCount"></span></div>
+          <label>Nom<input id="tagName" type="text" required></label>
+          <label>Calibre<input id="tagCal" type="text" placeholder="ex. 16 A" required></label>
+          <label>Câble<input id="tagCable" type="text" placeholder="ex. 3G1.5" required></label>
+          <div class="row">
+            <button type="submit" class="go">Appliquer le TAG</button>
+            <button type="button" id="tagCancel">Annuler</button>
+          </div>
+        </form>
+      </div>
+      <button class="secondary tool" id="cablBtn" aria-pressed="false">Cablage</button>
+      <button class="secondary tool" id="commonBtn" aria-pressed="false">Cable commun</button>
+      <div class="tag-info" id="tagInfo" aria-live="polite" hidden></div>
+      <div class="tool-group" id="tagActions" hidden>
+        <button class="secondary tool" id="tagAddBtn" aria-pressed="false">Ajouter</button>
+        <button class="secondary tool" id="tagRemoveBtn" aria-pressed="false">Retirer</button>
+        <button class="secondary" id="tagDelBtn">Suppr TAG</button>
+        <span class="hint" id="tagSubHint" hidden></span>
+      </div>
+    </div>
+    <span class="hint" id="hint" hidden>Cliquez sur le plan pour placer la boîte. Échap pour annuler.</span>
+  </div>
+  </div>
+  <aside class="calc" id="calc" aria-label="Calcul">
+    <header>
+      <h2>Calcul</h2>
+      <button class="icon" id="calcToggle" aria-label="Réduire la fenêtre" aria-expanded="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg>
+      </button>
+    </header>
+    <div class="calc-body">
+      <div id="calcSetup">
+        <p>Pour connaître l'échelle du plan, tracez sur le plan un segment dont vous connaissez la longueur réelle.</p>
+        <button class="primary" id="measureBtn">Première mesure</button>
+        <div class="measure-input" id="measureInput" hidden>
+          <label for="measureValue">Longueur réelle de ce segment
+            <span class="row"><input id="measureValue" type="number" min="0" step="any" inputmode="decimal"> m</span>
+          </label>
+          <div class="actions">
+            <button class="primary" id="measureOk">Valider</button>
+            <button class="secondary" id="measureCancel">Recommencer</button>
+          </div>
+        </div>
+      </div>
+      <div id="calcResults" hidden>
+        <p class="scale" id="scaleInfo"></p>
+        <h3 class="calc-sub">Métrés par TAG</h3>
+        <ul class="calc-list" id="tagCalcList"></ul>
+        <!-- anciens calculs (lignes vers TD, dérivations, RJ45) : remplacés par les TAG -->
+        <div class="legacy-calc" hidden>
+        <div class="calc-head">
+          <h3 class="calc-sub">Lignes vers TD</h3>
+          <label class="extra" title="Longueur ajoutée à chaque ligne vers TD">
+            + <input id="tdExtra" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Mètres ajoutés à chaque ligne vers TD"> m
+          </label>
+        </div>
+        <ul class="calc-list" id="calcList"></ul>
+        <h3 class="calc-sub">Dérivations par catégorie</h3>
+        <ul class="calc-list" id="derList"></ul>
+        <h3 class="calc-sub">Lignes RJ45</h3>
+        <ul class="calc-list" id="rjList"></ul>
+        </div>
+        <button class="secondary" id="measureRedo">Refaire la première mesure</button>
+      </div>
+    </div>
+  </aside>
+  <section class="viewer" id="viewer">
+    <div class="pages" id="pages"></div>
+  </section>
+</div>
+
+<div class="ctx" id="ctx" role="menu" hidden>
+  <div class="ctx-title" id="ctxTitle"></div>
+  <div class="ctx-len" id="ctxLen" hidden></div>
+  <button role="menuitem" id="ctxDelete">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+    <span id="ctxLabel">Supprimer</span>
+  </button>
+</div>
+
+<input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+<input type="file" id="jsonInput" accept="application/json,.json" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const fileInput = $("fileInput"), welcome = $("welcome"), app = $("app"),
+        drop = $("drop"), errorBox = $("error"), pagesEl = $("pages");
+
+  if (!window.pdfjsLib) {
+    errorBox.textContent = "Le moteur de lecture PDF n'a pas pu se charger. Vérifiez votre connexion puis rechargez la page.";
+    $("pick").disabled = true;
+    return;
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+  let pdfDoc = null, scale = 1, current = 1, renderToken = 0;
+  const pageViews = []; // { wrap, canvas, page, rendered }
+
+  $("pick").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", e => {
+    const f = e.target.files[0];
+    if (f) openFile(f);
+    fileInput.value = "";
+  });
+
+  // Glisser-déposer (sur l'accueil et sur la visionneuse)
+  ["dragenter", "dragover"].forEach(t => document.addEventListener(t, e => {
+    e.preventDefault(); drop.classList.add("over");
+  }));
+  ["dragleave", "drop"].forEach(t => document.addEventListener(t, e => {
+    e.preventDefault(); if (t === "drop" || e.target === document.documentElement) drop.classList.remove("over");
+  }));
+  document.addEventListener("drop", e => {
+    drop.classList.remove("over");
+    const f = e.dataTransfer && e.dataTransfer.files[0];
+    if (f) openFile(f);
+  });
+
+  async function openFile(file) {
+    errorBox.textContent = "";
+    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
+      showError("Ce fichier n'est pas un PDF. Choisissez un fichier .pdf.");
+      return;
+    }
+    await openBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+  }
+
+  // Ouvre un PDF depuis ses octets ; restaure le travail enregistré s'il existe
+  async function openBytes(name, bytes, known) {
+    project = null; dirty = false; // n'écrase jamais le travail précédent
+    try {
+      const id = name + "|" + bytes.byteLength;
+      const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+      if (pdfDoc) pdfDoc.destroy();
+      pdfDoc = doc;
+      $("filename").textContent = name;
+      document.title = name + " – Outil métré AO V2";
+      welcome.hidden = true; app.hidden = false;
+      resetCalc(); placeCalc();
+      await buildPages();
+      project = { id, name, bytes };
+      const saved = known || await idbGet("projects", id);
+      if (saved) restoreState(saved.state);
+      setClean(saved ? "Travail restauré" : "", !!saved);
+    } catch (err) {
+      console.error(err);
+      showError(err && err.name === "PasswordException"
+        ? "Ce PDF est protégé par un mot de passe et ne peut pas être ouvert ici."
+        : "Impossible de lire ce PDF. Le fichier est peut-être endommagé.");
+    }
+  }
+
+  function showError(msg) {
+    app.hidden = true; welcome.hidden = false;
+    errorBox.textContent = msg;
+  }
+
+  async function buildPages() {
+    const token = ++renderToken;
+    pagesEl.innerHTML = '<div class="loading">Chargement des pages…</div>';
+    pageViews.length = 0;
+    boxCount = 0; setPlacing(false);
+    $("pageCount").textContent = pdfDoc.numPages;
+
+    const first = await pdfDoc.getPage(1);
+    scale = fitScale(first);
+    if (token !== renderToken) return;
+    pagesEl.innerHTML = "";
+
+    for (let i = 1; i <= pdfDoc.numPages; i++) {
+      const page = i === 1 ? first : await pdfDoc.getPage(i);
+      if (token !== renderToken) return;
+      const wrap = document.createElement("div");
+      wrap.className = "page"; wrap.dataset.num = i;
+      const canvas = document.createElement("canvas");
+      wrap.appendChild(canvas);
+      const overlay = document.createElement("div");
+      overlay.className = "overlay";
+      overlay.addEventListener("click", e => placeBox(e, i, overlay));
+      overlay.addEventListener("dblclick", e => finishLine(e, overlay));
+      overlay.addEventListener("contextmenu", e => openContext(e, overlay));
+      overlay.addEventListener("pointermove", e => {
+        if (mode === "measure") { measurePreview(e, overlay); return; }
+        if (isCab(mode)) { cablePreview(e, overlay); return; }
+        if (isFree(mode)) { rjPreview(e, overlay); return; }
+        if (!drawing || boxInfo.get(drawing.box).overlay !== overlay) return;
+        const r = overlay.getBoundingClientRect();
+        updatePreview((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      });
+      wrap.appendChild(overlay);
+      pagesEl.appendChild(wrap);
+      pageViews.push({ wrap, canvas, page, rendered: -1 });
+      sizePage(pageViews[i - 1]);
+      observer.observe(wrap);
+    }
+    current = 1; updateUi();
+    window.scrollTo(0, 0);
+  }
+
+  function fitScale(page) {
+    const vp = page.getViewport({ scale: 1 });
+    const avail = Math.min($("viewer").clientWidth - 32, 1100);
+    return Math.max(0.25, Math.min(3, avail / vp.width));
+  }
+
+  function sizePage(v) {
+    const vp = v.page.getViewport({ scale });
+    v.wrap.style.width = Math.floor(vp.width) + "px";
+    v.wrap.style.height = Math.floor(vp.height) + "px";
+  }
+
+  async function renderPage(v) {
+    if (v.rendered === scale || v.rendering) return;
+    v.rendering = true;
+    const target = scale;
+    const dpr = window.devicePixelRatio || 1;
+    const vp = v.page.getViewport({ scale: target * dpr });
+    const c = v.canvas;
+    c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    c.style.width = Math.floor(vp.width / dpr) + "px";
+    c.style.height = Math.floor(vp.height / dpr) + "px";
+    try {
+      await v.page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+      v.rendered = target;
+    } catch (e) { console.error(e); }
+    v.rendering = false;
+    if (v.rendered !== scale && isNear(v.wrap)) renderPage(v);
+  }
+
+  function isNear(el) {
+    const r = el.getBoundingClientRect();
+    return r.bottom > -window.innerHeight && r.top < window.innerHeight * 2;
+  }
+
+  // Rendu paresseux : seules les pages proches de l'écran sont dessinées
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(en => {
+      if (en.isIntersecting) {
+        const v = pageViews[en.target.dataset.num - 1];
+        if (v) renderPage(v);
+      }
+    });
+  }, { rootMargin: "100% 0px" });
+
+  // Page courante selon le défilement
+  let ticking = false;
+  window.addEventListener("scroll", () => {
+    if (ticking || !pageViews.length) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const mid = window.innerHeight / 3;
+      for (const v of pageViews) {
+        const r = v.wrap.getBoundingClientRect();
+        if (r.bottom > mid) { current = +v.wrap.dataset.num; break; }
+      }
+      updateUi(); ticking = false;
+    });
+  }, { passive: true });
+
+  function updateUi() {
+    if (!pdfDoc) return;
+    if (document.activeElement !== $("pageInput")) $("pageInput").value = current;
+    $("prev").disabled = current <= 1;
+    $("next").disabled = current >= pdfDoc.numPages;
+    $("zoomLabel").textContent = Math.round(scale * 100) + " %";
+  }
+
+  function goTo(n) {
+    if (!pdfDoc) return;
+    n = Math.max(1, Math.min(pdfDoc.numPages, n));
+    const v = pageViews[n - 1]; if (!v) return;
+    const bar = $("bars").offsetHeight;
+    window.scrollTo({ top: v.wrap.offsetTop - bar - 12 });
+    current = n; updateUi();
+  }
+
+  function setScale(s) {
+    if (!pdfDoc) return;
+    const keep = current;
+    // garder le même endroit au centre horizontalement
+    const vw = $("viewer");
+    const ratio = (vw.scrollLeft + vw.clientWidth / 2) / Math.max(1, vw.scrollWidth);
+    scale = Math.max(0.25, Math.min(4, Math.round(s * 100) / 100));
+    pageViews.forEach(v => { sizePage(v); if (isNear(v.wrap)) renderPage(v); });
+    goTo(keep);
+    vw.scrollLeft = ratio * vw.scrollWidth - vw.clientWidth / 2;
+    // rendre les pages devenues visibles après le changement de taille
+    requestAnimationFrame(() => pageViews.forEach(v => { if (isNear(v.wrap)) renderPage(v); }));
+  }
+
+  // ---- Déplacement dans le plan : clic molette (bouton du milieu) maintenu ----
+  (() => {
+    const vw = $("viewer");
+    vw.addEventListener("pointerdown", e => {
+      if (e.button !== 1) return;
+      e.preventDefault();
+      const sx = e.clientX, sy = e.clientY, sl = vw.scrollLeft, st = window.scrollY;
+      vw.classList.add("panning");
+      const move = ev => {
+        vw.scrollLeft = sl - (ev.clientX - sx);
+        window.scrollTo(window.scrollX, st - (ev.clientY - sy));
+      };
+      const up = () => {
+        vw.classList.remove("panning");
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    });
+    // évite le défilement automatique du navigateur au clic molette
+    vw.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });
+  })();
+
+  // ---- Boîtes de dérivation et lignes vers TD ----
+  // Positions stockées en fraction de la page : elles suivent le zoom.
+  let mode = null, boxCount = 0, selected = null; // mode : null | "box" | "line"
+  let boxInfo = new Map(); // boîte -> { overlay, lines: [{ el, points: [{ x, y, handle }] }] }
+  let drawing = null;      // ligne en cours de tracé : { box, line, preview }
+  let lineKind = "td";     // "td" : une seule par boîte · "der" : autant que voulu
+  const CIRCUIT_COLORS = {
+    ECL:  "#00B8B8",  // entre teal et cyan
+    BAES: "#00C800",  // vert pur
+    PC:   "#0000FF",  // bleu pur
+    ALIM: "#7F1D1D"   // rouge foncé
+  };
+  let circuit = "ECL", section = "3G1.5";
+  const circuitColor = () => CIRCUIT_COLORS[circuit];
+  function applyCable() {
+    $("cablePicker").style.setProperty("--c", circuitColor());
+    const alim = circuit === "ALIM" && mode === "line" && lineKind === "der";
+    $("sectionPicker").hidden = !alim;
+    $("derSplit").classList.toggle("alim", alim);
+    // le tracé en cours prend aussi le circuit choisi
+    if (drawing && drawing.line.kind === "der") styleDer(drawing.line, drawing.preview);
+  }
+  function styleDer(line, preview) {
+    line.circuit = circuit;
+    line.section = circuit === "ALIM" ? section : null;
+    line.el.style.setProperty("--c", circuitColor());
+    if (preview) preview.style.setProperty("--c", circuitColor());
+    line.points.forEach(p => p.handle.style.setProperty("--c", circuitColor()));
+    line.el.dataset.circuit = circuit;
+  }
+  $("cableSelect").addEventListener("change", e => { circuit = e.target.value; applyCable(); });
+  $("sectionSelect").addEventListener("change", e => { section = e.target.value; applyCable(); });
+  const HINTS = {
+    box: "Cliquez sur le plan pour placer une boîte. L'outil reste actif, Échap pour quitter.",
+    line: "Cliquez pour poser un coin, double-cliquez pour valider le point final. Retour arrière retire le dernier coin, Échap annule.",
+    ruler: "Mesure : cliquez le départ puis les coins, double-cliquez pour afficher la longueur. Échap pour quitter.",
+    rj: "Cliquez le départ puis les coins, double-cliquez pour valider. L'outil reste actif, Échap pour quitter.",
+    measure: "Cliquez sur le début du segment de référence. Échap pour annuler.",
+    der: "Cliquez pour poser un coin, double-cliquez pour valider. L'outil reste actif : cliquez une autre boîte pour en partir, Échap pour quitter."
+  };
+
+  function setMode(m) {
+    if (isCab(mode) && m !== mode) {
+      if (cabDrawing) cancelCable();
+      if (cabSource) { cabSource.classList.remove("cab-src"); cabSource = null; }
+    }
+    if (mode === "line" && m !== "line" && drawing) cancelDrawing();
+    if (isFree(mode) && m !== mode && rjDrawing) cancelRj();
+    $("lineRJ45").setAttribute("aria-pressed", m === "rj");
+    $("lineMes").setAttribute("aria-pressed", m === "ruler");
+    $("rjPicker").hidden = m !== "rj";
+    $("rjSplit").classList.toggle("open", m === "rj");
+    $("mesPalette").hidden = m !== "ruler";
+    $("mesSplit").classList.toggle("open", m === "ruler");
+    mode = m;
+    document.body.classList.toggle("placing", !!m);
+    $("addBox").setAttribute("aria-pressed", m === "box");
+    $("boxBtn").setAttribute("aria-pressed", m === "box");
+    $("cablBtn").setAttribute("aria-pressed", m === "cable");
+    $("commonBtn").setAttribute("aria-pressed", m === "common");
+    document.body.classList.toggle("mode-cable", m === "cable" || m === "common");
+    $("lineTD").setAttribute("aria-pressed", m === "line" && lineKind === "td");
+    const derOn = m === "line" && lineKind === "der";
+    $("lineDer").setAttribute("aria-pressed", derOn);
+    $("cablePicker").hidden = !derOn;
+    $("derSplit").classList.toggle("open", derOn);
+    applyCable();
+    $("hint").hidden = !m;
+    if (m) $("hint").textContent = HINTS[m === "line" && lineKind === "der" ? "der" : m];
+    // outils d'implantation
+    const placing = m === "place";
+    $("eclBtn").setAttribute("aria-pressed", placing && objKind === "ecl");
+    $("baesBtn").setAttribute("aria-pressed", placing && objKind === "baes");
+    $("alimBtn").setAttribute("aria-pressed", placing && objKind === "alim");
+    Object.entries(OBJ_GROUPS).forEach(([g, cfg]) => {
+      const on = placing && cfg.kinds.includes(objKind);
+      $(cfg.btn).setAttribute("aria-pressed", on);
+      $(cfg.picker).hidden = !on;
+      $(cfg.split).classList.toggle("open", on);
+    });
+  }
+  // compatibilité avec l'appel existant à l'ouverture d'un PDF
+  function setPlacing(on) { setMode(on ? "box" : null); if (!on) { boxInfo = new Map(); rjLines = []; implObjs = []; tags = []; focusTag = null; cables = []; cabDrawing = null; select(null); } }
+
+  $("addBox").addEventListener("click", () => setMode(mode === "box" ? null : "box"));
+  function startLine(kind) {
+    if (!selected) return;
+    const same = mode === "line" && lineKind === kind;
+    setMode(null);            // termine/annule un éventuel tracé de l'autre type
+    if (same) return;
+    if (kind === "td" && hasTd(selected)) return;
+    lineKind = kind;
+    setMode("line");
+  }
+  $("lineTD").addEventListener("click", () => startLine("td"));
+  $("lineDer").addEventListener("click", () => startLine("der"));
+  const hasTd = box => boxInfo.get(box).lines.some(l => l.kind === "td");
+
+  function placeBox(e, pageNum, overlay) {
+    const r = overlay.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    if (mode === "place") {
+      createObj(overlay, pageNum, x, y, objKind);
+    } else if (mode === "measure") {
+      measureClick(overlay, pageNum, x, y);
+    } else if (isCab(mode)) {
+      cableCorner(overlay, x, y);
+    } else if (isFree(mode)) {
+      rjClick(overlay, pageNum, x, y, r);
+    } else if (mode === "box") {
+      createBox(overlay, x, y, pageNum); // l'outil reste actif pour la boîte suivante
+    } else if (mode === "line") {
+      const info = selected && boxInfo.get(selected);
+      if (!info) { setMode(null); return; }
+      if (info.overlay !== overlay) {
+        $("hint").textContent = "L'extrémité doit être sur la même page que la boîte " + selected.dataset.label + ".";
+        return;
+      }
+      addPoint(selected, x, y, r);
+    } else {
+      select(null);
+    }
+  }
+
+  function getSvg(overlay) {
+    let svg = overlay.querySelector("svg.lines");
+    if (!svg) {
+      svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "lines");
+      svg.setAttribute("viewBox", "0 0 1 1");
+      svg.setAttribute("preserveAspectRatio", "none");
+      overlay.prepend(svg);
+    }
+    return svg;
+  }
+
+  const SVGNS = "http://www.w3.org/2000/svg";
+
+  // Clic en mode tracé : pose un coin (le premier clic crée la ligne)
+  function addPoint(box, x, y, rect) {
+    const info = boxInfo.get(box);
+    if (!drawing) {
+      const svg = getSvg(info.overlay);
+      const el = document.createElementNS(SVGNS, "polyline");
+      el.setAttribute("class", lineKind === "der" ? "td-line der" : "td-line");
+      el.setAttribute("vector-effect", "non-scaling-stroke");
+      svg.appendChild(el);
+      const preview = document.createElementNS(SVGNS, "line");
+      preview.setAttribute("class", lineKind === "der" ? "td-preview der" : "td-preview");
+      preview.setAttribute("vector-effect", "non-scaling-stroke");
+      svg.appendChild(preview);
+      const line = { el, points: [], kind: lineKind };
+      info.lines.push(line);
+      drawing = { box, line, preview };
+      if (line.kind === "der") styleDer(line, preview);
+    }
+    const pts = drawing.line.points, last = pts[pts.length - 1];
+    // Le double-clic envoie deux clics au même endroit : on n'ajoute pas de doublon
+    if (last && Math.hypot((last.x - x) * rect.width, (last.y - y) * rect.height) < 6) return;
+    const p = { x, y };
+    p.handle = makeHandle(box, info, p);
+    p.handle.dataset.kind = drawing.line.kind;
+    if (drawing.line.kind === "der") p.handle.style.setProperty("--c", CIRCUIT_COLORS[drawing.line.circuit]);
+    pts.push(p);
+    refreshHandles(drawing.line);
+    drawLines(box);
+    updatePreview(x, y);
+  }
+
+  // Double-clic : le dernier point posé devient le point final
+  function finishLine(e, overlay) {
+    if (mode === "common") return commonFinish(e, overlay);
+    if (isFree(mode)) return rjFinish(e, overlay);
+    if (mode !== "line" || !drawing) return;
+    e.preventDefault();
+    const info = boxInfo.get(drawing.box);
+    if (info.overlay !== overlay) return;
+    const r = overlay.getBoundingClientRect();
+    addPoint(drawing.box, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r);
+    const line = drawing.line;
+    drawing.preview.remove();
+    drawing = null;
+    if (line.kind === "der" && line.section) {
+      const end = line.points[line.points.length - 1].handle;
+      const lab = document.createElement("span");
+      lab.className = "end-label";
+      lab.textContent = line.section;
+      end.appendChild(lab);
+    }
+    // Ligne de dérivation : l'outil reste actif pour enchaîner les tracés
+    if (line.kind === "der") setMode("line"); else setMode(null);
+    updateLineButton();
+  }
+
+  function cancelDrawing() {
+    const { box, line, preview } = drawing;
+    preview.remove(); line.el.remove();
+    line.points.forEach(p => p.handle.remove());
+    const info = boxInfo.get(box);
+    if (info) info.lines = info.lines.filter(l => l !== line);
+    drawing = null;
+    updateLineButton();
+    updateCalc();
+  }
+
+  function removeLastPoint() {
+    const pts = drawing.line.points;
+    const p = pts.pop(); if (p) p.handle.remove();
+    if (!pts.length) { const k = drawing.line.kind; cancelDrawing(); lineKind = k; setMode("line"); return; }
+    refreshHandles(drawing.line);
+    drawLines(drawing.box);
+  }
+
+  function updatePreview(x, y) {
+    if (!drawing) return;
+    const pts = drawing.line.points, b = drawing.box;
+    const from = pts.length ? pts[pts.length - 1] : { x: +b.dataset.x, y: +b.dataset.y };
+    const pv = drawing.preview;
+    pv.setAttribute("x1", from.x); pv.setAttribute("y1", from.y);
+    pv.setAttribute("x2", x); pv.setAttribute("y2", y);
+  }
+
+  // Poignée déplaçable pour un coin ou pour le point final
+  function makeHandle(box, info, p) {
+    return makeFreeHandle(info.overlay, p, () => drawLines(box));
+  }
+  function makeFreeHandle(overlay, p, redraw) {
+    const info = { overlay };
+    const h = document.createElement("div");
+    overlay.appendChild(h);
+    h.addEventListener("click", e => e.stopPropagation());
+    h.addEventListener("dblclick", e => e.stopPropagation());
+    h.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return;
+      e.stopPropagation(); e.preventDefault();
+      if (mode) return;
+      h.setPointerCapture(e.pointerId); h.classList.add("dragging");
+      const move = ev => {
+        const r = info.overlay.getBoundingClientRect();
+        p.x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+        p.y = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+        redraw();
+      };
+      const up = () => {
+        h.classList.remove("dragging");
+        h.removeEventListener("pointermove", move);
+        h.removeEventListener("pointerup", up);
+      };
+      h.addEventListener("pointermove", move);
+      h.addEventListener("pointerup", up);
+    });
+    return h;
+  }
+
+  // Le dernier point porte la pastille « TD », les autres sont des coins
+  function refreshHandles(line) {
+    const n = line.points.length;
+    line.points.forEach((p, i) => {
+      const end = i === n - 1;
+      p.handle.className = end ? "td-end" : "td-vertex";
+      p.handle.title = end
+        ? (line.kind === "der"
+            ? "Point final " + line.circuit + (line.section ? " " + line.section : "")
+            : "Point final vers TD") + " · glisser pour déplacer"
+        : "Coin · glisser pour déplacer";
+    });
+  }
+
+  function drawLines(box) {
+    const info = boxInfo.get(box); if (!info) return;
+    redrawCables();
+    updateCalc();
+    const bx = +box.dataset.x, by = +box.dataset.y;
+    info.lines.forEach(l => {
+      l.el.setAttribute("points", [[bx, by], ...l.points.map(p => [p.x, p.y])].map(c => c.join(",")).join(" "));
+      l.points.forEach(p => { p.handle.style.left = (p.x * 100) + "%"; p.handle.style.top = (p.y * 100) + "%"; });
+    });
+  }
+
+  // Le bouton n'apparaît que pour une boîte sélectionnée qui n'a pas encore sa ligne
+  function updateLineButton() {
+    const info = selected && boxInfo.get(selected);
+    $("lineTD").hidden = !info || hasTd(selected);
+    $("derSplit").hidden = !info;
+  }
+
+  function removeBox(box) {
+    if (box === cabSource) setCabSource(null);
+    cables.filter(c => c.box === box || c.toBox === box).forEach(deleteCable);
+    const info = boxInfo.get(box);
+    if (info) info.lines.forEach(l => { l.el.remove(); l.points.forEach(p => p.handle.remove()); });
+    boxInfo.delete(box);
+    box.remove();
+    updateCalc();
+  }
+
+  // Numéro imposé (restauration / import) ou plus petit numéro libre
+  let forcedBoxNum = null;
+  function nextBoxNum() {
+    const used = new Set([...boxInfo.keys()].filter(x => x.isConnected)
+      .map(x => parseInt(x.dataset.label.slice(2), 10)));
+    let n = 1;
+    while (used.has(n)) n++;
+    return n;
+  }
+
+  function createBox(overlay, x, y, pageNum) {
+    const num = forcedBoxNum !== null ? forcedBoxNum : nextBoxNum();
+    forcedBoxNum = null;
+    boxCount = Math.max(boxCount, num);
+    const b = document.createElement("button");
+    b.className = "jbox";
+    b.dataset.page = pageNum;
+    b.dataset.label = "BD" + num;
+    b.setAttribute("aria-label", "Boîte de dérivation BD" + num + ", page " + pageNum);
+    b.title = "Glisser pour déplacer · Suppr pour effacer";
+    b.innerHTML = "<span>BD" + num + "</span>";
+    boxInfo.set(b, { overlay, lines: [] });
+    updateCalc();
+    setPos(b, x, y);
+    overlay.appendChild(b);
+
+    b.addEventListener("click", e => {
+      e.stopPropagation();
+      // Distribution : boîtes non sélectionnables, sauf pour démarrer un câble
+      if (isCab(mode)) { cableBoxClick(b); return; }
+      if (toolMode === "dist") return;
+      if (mode === "line" && lineKind === "der" && !drawing) { select(b); setMode("line"); return; }
+      if (mode !== "line") select(b);
+    });
+    b.addEventListener("pointerdown", e => {
+      e.stopPropagation();
+      if (e.button !== 0) return; // clic droit : menu contextuel, pas de déplacement
+      if (mode) return;
+      if (toolMode === "dist") return;
+      select(b);
+      if (toolMode !== "impl") return; // déplacement : seulement en mode Implantation
+      b.setPointerCapture(e.pointerId); b.classList.add("dragging");
+      const move = ev => {
+        const r = overlay.getBoundingClientRect();
+        setPos(b,
+          Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)),
+          Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)));
+      };
+      const up = () => {
+        b.classList.remove("dragging");
+        b.removeEventListener("pointermove", move);
+        b.removeEventListener("pointerup", up);
+      };
+      b.addEventListener("pointermove", move);
+      b.addEventListener("pointerup", up);
+    });
+    return b;
+  }
+
+  function setPos(b, x, y) {
+    b.dataset.x = x; b.dataset.y = y;
+    b.style.left = (x * 100) + "%"; b.style.top = (y * 100) + "%";
+    drawLines(b);
+  }
+
+  function select(b) {
+    if (selected) selected.classList.remove("selected");
+    selected = b;
+    if (b) { b.classList.add("selected"); b.focus({ preventScroll: true }); }
+    updateLineButton();
+    if (!b && mode === "line") setMode(null);
+  }
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      // dérivation : 1er Échap annule le tracé en cours, 2e Échap quitte l'outil
+      if (drawing && drawing.line.kind === "der") cancelDrawing();
+      else if (rjDrawing) cancelRj();
+      else if (isCab(mode)) cableEscape();
+      else if (mode === "measure") { setMode(null); resetCalc(); }
+      else if (mode) setMode(null); else select(null);
+    }
+    if (e.key === "Backspace" && rjDrawing && !/^(INPUT|SELECT)$/.test(e.target.tagName)) {
+      e.preventDefault(); rjRemoveLast(); return;
+    }
+    if (e.key === "Backspace" && drawing && !/^(INPUT|SELECT)$/.test(e.target.tagName)) {
+      e.preventDefault(); removeLastPoint(); return;
+    }
+    if ((e.key === "Delete" || e.key === "Backspace") && selected && !mode && !/^(INPUT|SELECT)$/.test(e.target.tagName)) {
+      e.preventDefault(); removeBox(selected); select(null);
+    }
+  });
+
+  // ---- Lignes libres : RJ45 et Mesure (sans boîte) ----
+  // ligne : { kind: "rj" | "mes", overlay, pageNum, el, points: [{ x, y, handle }], variant?, color? }
+  let rjLines = [], rjDrawing = null;
+  const isFree = m => m === "rj" || m === "ruler";
+  let rjVariant = "1x4P";
+  $("rjSelect").addEventListener("change", e => { rjVariant = e.target.value; });
+
+  let mesColor = "#DC2626";
+  $("mesColor").addEventListener("input", e => {
+    mesColor = e.target.value.toUpperCase();
+    $("mesColorCode").textContent = mesColor;
+    if (rjDrawing && rjDrawing.line.kind === "mes") colorMes(rjDrawing.line, rjDrawing.preview);
+  });
+  function colorMes(line, preview) {
+    line.color = mesColor;
+    line.el.style.setProperty("--c", mesColor);
+    if (preview) preview.style.setProperty("--c", mesColor);
+    line.points.forEach(p => p.handle.style.setProperty("--c", mesColor));
+  }
+
+  const toggleFree = m => () => { const on = mode === m; setMode(null); if (!on) setMode(m); };
+  $("lineRJ45").addEventListener("click", toggleFree("rj"));
+  $("lineMes").addEventListener("click", toggleFree("ruler"));
+
+  function rjClick(overlay, pageNum, x, y, rect) {
+    if (!rjDrawing) {
+      const kind = mode === "ruler" ? "mes" : "rj";
+      const svg = getSvg(overlay);
+      const el = document.createElementNS(SVGNS, "polyline");
+      el.setAttribute("class", kind === "mes" ? "mes-line" : "rj-line");
+      el.setAttribute("vector-effect", "non-scaling-stroke");
+      const preview = document.createElementNS(SVGNS, "line");
+      preview.setAttribute("class", kind === "mes" ? "mes-preview" : "rj-preview");
+      preview.setAttribute("vector-effect", "non-scaling-stroke");
+      svg.append(el, preview);
+      rjDrawing = { line: { kind, overlay, pageNum, el, points: [] }, preview };
+      if (kind === "mes") colorMes(rjDrawing.line, preview);
+    }
+    const line = rjDrawing.line;
+    if (overlay !== line.overlay) { $("hint").textContent = "Le tracé doit rester sur une seule page."; return; }
+    const last = line.points[line.points.length - 1];
+    if (last && Math.hypot((last.x - x) * rect.width, (last.y - y) * rect.height) < 6) return;
+    const p = { x, y };
+    p.handle = makeFreeHandle(overlay, p, () => drawRj(line));
+    p.handle.dataset.kind = line.kind;
+    if (line.kind === "mes") p.handle.style.setProperty("--c", line.color);
+    line.points.push(p);
+    drawRj(line);
+    setRjPreview(x, y);
+  }
+
+  function rjFinish(e, overlay) {
+    if (!rjDrawing || overlay !== rjDrawing.line.overlay) return;
+    e.preventDefault();
+    const r = overlay.getBoundingClientRect();
+    rjClick(overlay, rjDrawing.line.pageNum, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, r);
+    finalizeFree();
+  }
+
+  function finalizeFree() {
+    const line = rjDrawing.line;
+    if (line.points.length < 2) return; // il faut au moins un départ et une arrivée
+    rjDrawing.preview.remove();
+    rjDrawing = null;
+    if (line.kind === "rj") line.variant = rjVariant;
+    const lab = document.createElement("span");
+    lab.className = "end-label";
+    line.label = lab;
+    line.points[line.points.length - 1].handle.appendChild(lab);
+    rjLines.push(line);
+    drawRj(line);
+  }
+
+  function cancelRj() {
+    const { line, preview } = rjDrawing;
+    preview.remove(); line.el.remove();
+    line.points.forEach(p => p.handle.remove());
+    rjDrawing = null;
+    updateCalc();
+  }
+
+  function rjRemoveLast() {
+    const pts = rjDrawing.line.points;
+    const p = pts.pop(); if (p) p.handle.remove();
+    if (!pts.length) { cancelRj(); return; }
+    drawRj(rjDrawing.line);
+  }
+
+  function rjPreview(e, overlay) {
+    if (!rjDrawing || overlay !== rjDrawing.line.overlay) return;
+    const r = overlay.getBoundingClientRect();
+    setRjPreview((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  }
+  function setRjPreview(x, y) {
+    const pts = rjDrawing.line.points, from = pts[pts.length - 1], pv = rjDrawing.preview;
+    pv.setAttribute("x1", from.x); pv.setAttribute("y1", from.y);
+    pv.setAttribute("x2", x); pv.setAttribute("y2", y);
+  }
+
+  function lineLabel(line) {
+    if (line.kind === "rj") return line.variant;
+    if (metersPerPt === null) return "échelle à définir";
+    return fmt(polyLengthPt(line.pageNum, line.points) * metersPerPt) + " m";
+  }
+  // Rafraîchit les étiquettes de mesure (après un changement d'échelle)
+  function refreshMesLabels() {
+    rjLines.forEach(l => { if (l.kind === "mes" && l.label) l.label.textContent = lineLabel(l); });
+  }
+
+  function drawRj(line) {
+    const n = line.points.length;
+    const name = line.kind === "mes" ? "mesure" : "RJ45";
+    line.el.setAttribute("points", line.points.map(p => p.x + "," + p.y).join(" "));
+    line.points.forEach((p, i) => {
+      const end = i === n - 1 && n > 1;
+      p.handle.className = end ? "td-end" : "td-vertex";
+      p.handle.title = (i === 0 ? "Départ " : end ? "Point final " : "Coin ") + name + " · glisser pour déplacer";
+      p.handle.style.left = (p.x * 100) + "%"; p.handle.style.top = (p.y * 100) + "%";
+    });
+    if (line.label) line.label.textContent = lineLabel(line);
+    if (line.kind === "rj") updateCalc();
+  }
+
+  // ---- Menu contextuel (clic droit) ----
+  let ctxTarget = null; // { kind: "box" | "line" | "rj", box?, line, hl }
+  const LINE_HIT_PX = 8;
+
+  function distToSeg(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+  function polyDist(r, px, py, pts) {
+    let d = Infinity;
+    for (let i = 1; i < pts.length; i++)
+      d = Math.min(d, distToSeg(px, py, pts[i - 1].x * r.width, pts[i - 1].y * r.height, pts[i].x * r.width, pts[i].y * r.height));
+    return d;
+  }
+
+  // Cherche l'élément visé : boîte, sinon la ligne la plus proche du clic
+  function findTarget(e, overlay) {
+    const objEl = e.target.closest && e.target.closest(".obj");
+    if (objEl) {
+      const o = implObjs.find(x => x.el === objEl);
+      if (o) return { kind: "obj", obj: o, hl: objEl };
+    }
+    const box = e.target.closest && e.target.closest(".jbox");
+    if (box) return { kind: "box", box, hl: box };
+    const r = overlay.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    let best = null, bestD = LINE_HIT_PX;
+    cables.forEach(c => {
+      if (c.overlay !== overlay || !c.el.isConnected) return;
+      const d = polyDist(r, px, py, cablePts(c));
+      if (d <= bestD) { bestD = d; best = { kind: "cable", cable: c, hl: c.el }; }
+    });
+    boxInfo.forEach((info, b) => {
+      if (info.overlay !== overlay || !b.isConnected) return;
+      const origin = { x: +b.dataset.x, y: +b.dataset.y };
+      info.lines.forEach(l => {
+        if (!l.points.length) return;
+        const d = polyDist(r, px, py, [origin, ...l.points]);
+        if (d <= bestD) { bestD = d; best = { kind: "line", box: b, line: l, hl: l.el }; }
+      });
+    });
+    rjLines.forEach(l => {
+      if (l.overlay !== overlay) return;
+      const d = polyDist(r, px, py, l.points);
+      if (d <= bestD) { bestD = d; best = { kind: "rj", line: l, hl: l.el }; }
+    });
+    return best;
+  }
+
+  // Métré du câble cliqué, avec les mêmes forfaits que la fenêtre Calcul
+  function showCtxLength(t) {
+    const el = $("ctxLen");
+    el.hidden = true;
+    if (t.kind === "box" || t.kind === "obj" || t.kind === "cable" || metersPerPt === null) return;
+    let measured, extra = 0;
+    if (t.kind === "rj") {
+      measured = polyLengthPt(t.line.pageNum, t.line.points) * metersPerPt;
+      if (t.line.kind === "rj") extra = RJ_EXTRA;
+    } else {
+      const b = t.box;
+      measured = polyLengthPt(+b.dataset.page, [{ x: +b.dataset.x, y: +b.dataset.y }, ...t.line.points]) * metersPerPt;
+      extra = t.line.kind === "td" ? tdExtra() : (DER_EXTRA[t.line.circuit] || 0);
+    }
+    const name = t.line.kind === "mes" ? "Longueur" : "Métré";
+    el.innerHTML = "<span>" + name + (extra ? "<small>" + fmt(measured) + " m + " + fmt(extra) + " m</small>" : "") +
+      "</span><strong>" + fmt(measured + extra) + " m</strong>";
+    el.hidden = false;
+  }
+
+  function openContext(e, overlay) {
+    if (drawing || rjDrawing || mode === "measure") return; // pas pendant un tracé
+    const t = findTarget(e, overlay);
+    if (!t) { closeContext(); return; }
+    e.preventDefault();
+    closeContext();
+    ctxTarget = t;
+    t.hl.classList.add("ctx-target");
+    let title, label;
+    if (t.kind === "cable" && t.cable.kind === "common") {
+      const cs = tagList(cableTags(t.cable, computeBoxTags()));
+      title = "Commun · " + t.cable.box.dataset.label + (t.cable.toBox ? " → " + t.cable.toBox.dataset.label : t.cable.obj ? " ← " + OBJ_NAMES[t.cable.obj.kind] : "") + (cs ? " · " + cs : "");
+      label = "Supprimer le commun";
+    }
+    else if (t.kind === "cable") { title = "Câble · " + t.cable.box.dataset.label + " ← " + OBJ_NAMES[t.cable.obj.kind] + (objTag(t.cable.obj) ? " · " + objTag(t.cable.obj) : ""); label = "Supprimer le câble"; }
+    else if (t.kind === "obj") { title = OBJ_NAMES[t.obj.kind] + (objTag(t.obj) ? " · " + objTag(t.obj) : ""); label = "Supprimer l'objet"; }
+    else if (t.kind === "box") {
+      const bs = tagList(computeBoxTags().get(t.box) || new Set());
+      title = t.box.dataset.label + (bs ? " · " + bs : ""); label = "Supprimer la boîte";
+    }
+    else if (t.kind === "rj") {
+      title = t.line.kind === "mes" ? "Mesure" : "Ligne RJ45 " + t.line.variant;
+      label = t.line.kind === "mes" ? "Supprimer la mesure" : "Supprimer la ligne";
+    }
+    else if (t.line.kind === "td") { title = "Ligne vers TD · " + t.box.dataset.label; label = "Supprimer la ligne"; }
+    else {
+      title = "Dérivation " + t.line.circuit + (t.line.section ? " " + t.line.section : "") + " · " + t.box.dataset.label;
+      label = "Supprimer la ligne";
+    }
+    $("ctxTitle").textContent = title;
+    $("ctxLabel").textContent = label;
+    showCtxLength(t);
+    const m = $("ctx");
+    m.hidden = false;
+    const w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = Math.min(e.clientX, window.innerWidth - w - 8) + "px";
+    m.style.top = Math.min(e.clientY, window.innerHeight - h - 8) + "px";
+    $("ctxDelete").focus();
+  }
+
+  function closeContext() {
+    if (ctxTarget) ctxTarget.hl.classList.remove("ctx-target");
+    ctxTarget = null;
+    $("ctx").hidden = true;
+  }
+
+  function deleteBoxLine(box, line) {
+    line.el.remove();
+    line.points.forEach(p => p.handle.remove());
+    const info = boxInfo.get(box);
+    info.lines = info.lines.filter(l => l !== line);
+    updateLineButton();
+    updateCalc();
+  }
+  function deleteRj(line) {
+    line.el.remove();
+    line.points.forEach(p => p.handle.remove());
+    rjLines = rjLines.filter(l => l !== line);
+    updateCalc();
+  }
+
+  $("ctxDelete").addEventListener("click", () => {
+    const t = ctxTarget; closeContext();
+    if (!t) return;
+    if (t.kind === "cable") deleteCable(t.cable);
+    else if (t.kind === "obj") deleteObj(t.obj);
+    else if (t.kind === "box") { if (selected === t.box) select(null); removeBox(t.box); updateLineButton(); }
+    else if (t.kind === "rj") deleteRj(t.line);
+    else deleteBoxLine(t.box, t.line);
+  });
+  document.addEventListener("pointerdown", e => { if (!$("ctx").hidden && !$("ctx").contains(e.target)) closeContext(); }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("ctx").hidden) { e.stopImmediatePropagation(); closeContext(); } }, true);
+  window.addEventListener("scroll", closeContext, { passive: true });
+  window.addEventListener("resize", closeContext);
+
+  // ---- Sauvegarde manuelle (IndexedDB, dans ce navigateur) ----
+  // Rien n'est écrit tant que l'on n'a pas cliqué sur « Enregistrer » (ou Ctrl+S).
+  let project = null, scaleValue = null, restoring = false, dirty = false, everSaved = false;
+  const RESTORE_RECT = { width: 1e6, height: 1e6 }; // évite la fusion de points proches
+  let dbPromise = null;
+  function idb() {
+    if (!dbPromise) dbPromise = new Promise((res, rej) => {
+      try {
+        const rq = indexedDB.open("visionneuse-pdf", 1);
+        rq.onupgradeneeded = () => {
+          rq.result.createObjectStore("projects", { keyPath: "id" });
+          rq.result.createObjectStore("files", { keyPath: "id" });
+        };
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => rej(rq.error);
+      } catch (e) { rej(e); }
+    });
+    return dbPromise;
+  }
+  function idbTx(store, modeTx, fn) {
+    return idb().then(db => new Promise((res, rej) => {
+      const tx = db.transaction(store, modeTx);
+      const rq = fn(tx.objectStore(store));
+      tx.oncomplete = () => res(rq && rq.result);
+      tx.onerror = () => rej(tx.error);
+    }));
+  }
+  const idbGet = (st, id) => idbTx(st, "readonly", o => o.get(id)).catch(() => null);
+  const idbPut = (st, v) => idbTx(st, "readwrite", o => o.put(v));
+  const idbDel = (st, id) => idbTx(st, "readwrite", o => o.delete(id));
+  const idbAll = st => idbTx(st, "readonly", o => o.getAll()).catch(() => []);
+
+  function setSaveState(t) { $("saveState").textContent = t; }
+
+  function serialize() {
+    const pt = p => [p.x, p.y];
+    return {
+      version: 1, boxCount,
+      metersPerPt, scaleValue,
+      tdExtra: $("tdExtra").value,
+      circuit, section, rjVariant, mesColor,
+      boxes: [...boxInfo.entries()].filter(([b]) => b.isConnected).map(([b, info]) => ({
+        label: b.dataset.label, page: +b.dataset.page, x: +b.dataset.x, y: +b.dataset.y,
+        lines: info.lines.filter(l => l.points.length && (!drawing || drawing.line !== l)).map(l => ({
+          kind: l.kind, circuit: l.circuit || null, section: l.section || null, points: l.points.map(pt)
+        }))
+      })),
+      free: rjLines.filter(l => l.el.isConnected).map(l => ({
+        kind: l.kind, page: l.pageNum, variant: l.variant || null, color: l.color || null, points: l.points.map(pt)
+      })),
+      objects: implObjs.filter(o => o.el.isConnected).map(o => ({ id: o.id, kind: o.kind, page: o.pageNum, x: o.x, y: o.y, hl: !!o.hl, tag: o.tag || null, autoTag: o.autoTag || null })),
+      cables: cables.filter(c => c.el.isConnected && (c.obj || c.kind === "common")).map(c => ({ kind: c.kind || "cable", box: c.box.dataset.label, obj: c.obj ? c.obj.id : null, toBox: c.toBox ? c.toBox.dataset.label : null, points: c.points.map(pt) })),
+      tags: tags.map(t => ({ id: t.id, name: t.name, calibre: t.calibre, cable: t.cable }))
+    };
+  }
+
+  function setClean(text, saved) {
+    dirty = false;
+    everSaved = !!saved;
+    $("saveState").classList.remove("dirty");
+    setSaveState(text);
+    $("saveBtn").disabled = !!saved;
+  }
+
+  function markDirty() {
+    if (restoring || !project) return;
+    dirty = true;
+    $("saveState").classList.add("dirty");
+    setSaveState("Modifications non enregistrées");
+    $("saveBtn").disabled = false;
+  }
+
+  async function saveNow() {
+    if (!project) return;
+    $("saveBtn").disabled = true;
+    setSaveState("Enregistrement…");
+    try {
+      await idbPut("files", { id: project.id, bytes: project.bytes });
+      await idbPut("projects", { id: project.id, name: project.name, updatedAt: Date.now(), state: serialize() });
+      const t = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      setClean("Enregistré à " + t, true);
+      renderSaved();
+    } catch (e) {
+      $("saveBtn").disabled = false;
+      $("saveState").classList.add("dirty");
+      setSaveState("Échec de l'enregistrement");
+    }
+  }
+  $("saveBtn").addEventListener("click", saveNow);
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !app.hidden) { e.preventDefault(); saveNow(); }
+  });
+  // Prévient avant de fermer si des modifications ne sont pas enregistrées
+  window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+  // Toute modification des annotations est signalée comme non enregistrée
+  new MutationObserver(muts => {
+    if (muts.some(m => m.target.nodeName !== "CANVAS" && !(m.target.classList && m.target.classList.contains("page")))) markDirty();
+  }).observe(pagesEl, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "points", "data-x", "data-y", "data-hl", "data-tag"] });
+  $("tdExtra").addEventListener("input", markDirty);
+  ["cableSelect", "sectionSelect", "rjSelect", "mesColor"].forEach(id => $(id).addEventListener("change", markDirty));
+  $("measureOk").addEventListener("click", markDirty);
+
+  function restoreState(st) {
+    if (!st) return;
+    restoring = true;
+    const keep = { mode, lineKind, circuit, section, rjVariant, mesColor };
+    try {
+      if (st.metersPerPt) {
+        metersPerPt = st.metersPerPt; scaleValue = st.scaleValue;
+        $("calcSetup").hidden = true; $("calcResults").hidden = false;
+        $("scaleInfo").textContent = scaleValue
+          ? "Échelle définie par un segment de " + fmt(scaleValue) + " m." : "Échelle définie.";
+      }
+      $("tdExtra").value = st.tdExtra || "";
+      const ov = n => pageViews[n - 1] && pageViews[n - 1].wrap.querySelector(".overlay");
+
+      (st.boxes || []).forEach(sb => {
+        const overlay = ov(sb.page); if (!overlay) return;
+        forcedBoxNum = parseInt(sb.label.slice(2), 10);
+        const box = createBox(overlay, sb.x, sb.y, sb.page);
+        sb.lines.forEach(sl => {
+          lineKind = sl.kind; drawing = null;
+          if (sl.kind === "der") { circuit = sl.circuit; section = sl.section || section; }
+          sl.points.forEach(([x, y]) => addPoint(box, x, y, RESTORE_RECT));
+          if (!drawing) return;
+          const line = drawing.line;
+          if (sl.kind === "der") line.section = sl.circuit === "ALIM" ? sl.section : null;
+          drawing.preview.remove(); drawing = null;
+          if (line.section) {
+            const lab = document.createElement("span");
+            lab.className = "end-label"; lab.textContent = line.section;
+            line.points[line.points.length - 1].handle.appendChild(lab);
+          }
+        });
+      });
+      boxCount = Math.max(boxCount, st.boxCount || 0);
+
+      (st.free || []).forEach(sf => {
+        const overlay = ov(sf.page); if (!overlay) return;
+        mode = sf.kind === "mes" ? "ruler" : "rj"; rjDrawing = null;
+        if (sf.color) mesColor = sf.color;
+        if (sf.variant) rjVariant = sf.variant;
+        sf.points.forEach(([x, y]) => rjClick(overlay, sf.page, x, y, RESTORE_RECT));
+        if (rjDrawing) { finalizeFree(); if (rjDrawing) cancelRj(); }
+      });
+
+      tags = (st.tags || []).filter(t => t && t.id).map(t => ({ id: t.id, name: t.name || "", calibre: t.calibre || "", cable: t.cable || "" }));
+      focusTag = null;
+      (st.objects || []).forEach(so => {
+        const overlay = ov(so.page);
+        if (overlay && OBJ_PRIMS[so.kind]) {
+          const o = createObj(overlay, so.page, so.x, so.y, so.kind);
+          if (so.id) { o.id = so.id; nextObjId = Math.max(nextObjId, so.id + 1); }
+          if (o.autoTag && so.autoTag) { o.autoTag = so.autoTag; o.el.dataset.autotag = so.autoTag; }
+          if (so.tag && tagById(so.tag)) { o.tag = so.tag; o.el.dataset.tag = so.tag; paintObj(o); }
+          else if (so.hl && canHighlight(so.kind)) setHighlight(o, true);
+        }
+      });
+
+      // câbles : boîte (par son repère) → coins → symbole (par son identifiant)
+      (st.cables || []).forEach(sc => {
+        const b = [...boxInfo.keys()].find(x => x.isConnected && x.dataset.label === sc.box);
+        const o = sc.obj != null ? implObjs.find(x => x.id === sc.obj && x.el.isConnected) : null;
+        const kind = sc.kind === "common" ? "common" : "cable";
+        if (!b || (kind === "cable" && !o) || (o && boxInfo.get(b).overlay !== o.overlay)) return;
+        if (kind === "common" && !o && !sc.toBox && !(sc.points || []).length) return;
+        const toBox = kind === "common" && sc.toBox ? [...boxInfo.keys()].find(x => x.isConnected && x.dataset.label === sc.toBox) : null;
+        const c = newCable(b, false, kind).cable;
+        if (toBox && !o && boxInfo.get(toBox).overlay === c.overlay) c.toBox = toBox;
+        (sc.points || []).forEach(([x, y]) => addCableCorner(c, x, y));
+        c.obj = o;
+        cables.push(c);
+        drawCable(c);
+      });
+
+      // réglages des outils
+      circuit = st.circuit || keep.circuit; section = st.section || keep.section;
+      rjVariant = st.rjVariant || keep.rjVariant; mesColor = st.mesColor || keep.mesColor;
+      $("cableSelect").value = circuit; $("sectionSelect").value = section;
+      $("rjSelect").value = rjVariant;
+      $("mesColor").value = mesColor.toLowerCase(); $("mesColorCode").textContent = mesColor.toUpperCase();
+      lineKind = keep.lineKind; mode = null; drawing = null; rjDrawing = null;
+      setMode(null); select(null);
+      refreshMesLabels();
+      updateCalc(true);
+    } catch (e) {
+      console.error("Restauration incomplète", e);
+    }
+    // les notifications de modification arrivent juste après : on les ignore
+    Promise.resolve().then(() => { restoring = false; });
+  }
+
+  // ---- Export / Import ----
+  const xPanel = $("xmenuPanel"), xBtn = $("xmenuBtn");
+  function xOpen(open) {
+    xPanel.hidden = !open;
+    xBtn.setAttribute("aria-expanded", open);
+    if (!open) xStatus(null);
+  }
+  xBtn.addEventListener("click", () => xOpen(xPanel.hidden));
+  document.addEventListener("pointerdown", e => { if (!xPanel.hidden && !$("xmenu").contains(e.target)) xOpen(false); }, true);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !xPanel.hidden) { e.stopImmediatePropagation(); xOpen(false); } }, true);
+
+  function xStatus(html, isError) {
+    const el = $("xStatus");
+    if (!html) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false; el.classList.toggle("error", !!isError);
+    el.innerHTML = html;
+  }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const baseName = () => project.name.replace(/\.pdf$/i, "");
+
+  // Téléchargement : capacité « downloads » sur la page publiée, lien classique sinon
+  async function offerFile(filename, data) {
+    const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
+    if (dl) {
+      try { await dl.save({ filename, data }); return "saved"; }
+      catch (e) {
+        if (e && e.code === "declined") return "declined";
+        if (e && e.code === "rate_limited") throw new Error("Une demande de téléchargement est déjà ouverte.");
+        throw new Error("Le téléchargement n'est pas disponible ici.");
+      }
+    }
+    if (window.claude) throw new Error("Le téléchargement n'est pas disponible ici.");
+    const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data]));
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return "saved";
+  }
+
+  // --- Export des calculs (.csv pour Excel : point-virgule, virgule décimale, UTF-8 avec BOM)
+  function computeCalcRows() {
+    // export des calculs : TAG ; Nom ; Calibre ; Câble ; Métré
+    // BP et RJ n'ont ni nom ni calibre (case barrée) ; leur câble dépend du type
+    const AUTO_CABLE = { bp: "3G1.5", rj1: "1x4P", rj2: "2x4P" };
+    return tagMetres().map(([id, m]) => {
+      const len = Math.round(m * 100) / 100;
+      const t = tagById(id);
+      if (t) return [id, t.name, t.calibre, t.cable, len];
+      const o = implObjs.find(x => x.autoTag === id && x.el.isConnected);
+      return [id, "—", "—", (o && AUTO_CABLE[o.kind]) || "", len];
+    });
+  }
+  function computeCalcRowsLegacy() {
+    const rows = [];
+    const m2 = v => Math.round(v * 100) / 100;
+    const boxes = [...boxInfo.keys()].filter(b => b.isConnected)
+      .sort((a, b) => parseInt(a.dataset.label.slice(2)) - parseInt(b.dataset.label.slice(2)));
+    // Lignes vers TD par boîte
+    boxes.forEach(b => {
+      const td = boxInfo.get(b).lines.find(l => l.kind === "td" && l.points.length);
+      rows.push([b.dataset.label, td
+        ? m2(polyLengthPt(+b.dataset.page, [{ x: +b.dataset.x, y: +b.dataset.y }, ...td.points]) * metersPerPt + tdExtra())
+        : null]);
+    });
+    // Dérivations par catégorie
+    const sums = {};
+    boxes.forEach(b => {
+      const origin = { x: +b.dataset.x, y: +b.dataset.y };
+      boxInfo.get(b).lines.forEach(l => {
+        if (l.kind !== "der" || !l.points.length) return;
+        const key = l.circuit === "ALIM" ? "ALIM " + l.section : l.circuit;
+        sums[key] = (sums[key] || 0) + polyLengthPt(+b.dataset.page, [origin, ...l.points]) * metersPerPt
+          + (DER_EXTRA[l.circuit] || 0);
+      });
+    });
+    DER_ORDER.filter(k => k in sums).forEach(k => rows.push([k, m2(sums[k])]));
+    // RJ45 par type
+    const rj = rjLines.filter(l => l.kind === "rj" && l.el.isConnected);
+    ["1x4P", "2x4P"].forEach(v => {
+      const g = rj.filter(l => l.variant === v);
+      if (!g.length) return;
+      rows.push(["RJ45 " + v, m2(g.reduce((t, l) => t + polyLengthPt(l.pageNum, l.points) * metersPerPt + RJ_EXTRA, 0))]);
+    });
+    return rows;
+  }
+
+  $("exportCsv").addEventListener("click", async () => {
+    if (!project) return;
+    if (metersPerPt === null) {
+      xStatus("Faites d'abord la « Première mesure » dans la fenêtre Calcul pour définir l'échelle.", true);
+      return;
+    }
+    const rows = computeCalcRows();
+    if (!rows.length) { xStatus("Aucun calcul à exporter : le plan n'a encore aucun TAG.", true); return; }
+    const cell = v => {
+      if (v === null) return "";
+      if (typeof v === "number") return String(v).replace(".", ",");
+      return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    };
+    const csv = "\uFEFF" + [["TAG", "Nom", "Calibre", "Câble", "Métré (m)"], ...rows].map(r => r.map(cell).join(";")).join("\r\n") + "\r\n";
+    try {
+      const r = await offerFile(baseName() + " - calculs.csv", csv);
+      xStatus(r === "declined" ? "Export annulé." : "Calculs exportés.");
+    } catch (e) { xStatus(esc(e.message), true); }
+  });
+
+  // --- Export des modifications seules (.json)
+  $("exportJson").addEventListener("click", async () => {
+    if (!project) return;
+    const payload = {
+      format: "visionneuse-pdf/annotations", version: 1,
+      pdf: { name: project.name, size: project.bytes.byteLength },
+      exportedAt: new Date().toISOString(),
+      state: serialize()
+    };
+    try {
+      const r = await offerFile(baseName() + " - annotations.json", JSON.stringify(payload, null, 2));
+      xStatus(r === "declined" ? "Export annulé." : "Fichier d'annotations exporté.");
+    } catch (e) { xStatus(esc(e.message), true); }
+  });
+
+  // --- Import des modifications
+  $("importJson").addEventListener("click", () => { $("jsonInput").click(); });
+  $("jsonInput").addEventListener("change", async e => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f || !project) return;
+    let data;
+    try { data = JSON.parse(await f.text()); } catch { data = null; }
+    if (!data || data.format !== "visionneuse-pdf/annotations" || !data.state) {
+      xStatus("Ce fichier n'est pas un export d'annotations de l'Outil métré AO V2.", true);
+      return;
+    }
+    const other = data.pdf && (data.pdf.name !== project.name || data.pdf.size !== project.bytes.byteLength);
+    const st = data.state, cnt = (k, one, many) => { const v = (st[k] || []).length; return v + " " + (v > 1 ? many : one); };
+    // tout ce qui existe déjà sur le plan (anciens outils, symboles, câbles, TAG, échelle)
+    const has = [...boxInfo.keys()].some(b => b.isConnected) || rjLines.some(l => l.el.isConnected)
+      || implObjs.some(o => o.el.isConnected) || cables.some(c => c.el.isConnected) || tags.length || metersPerPt !== null;
+    const summary = [cnt("boxes", "boîte", "boîtes"), cnt("objects", "symbole", "symboles"),
+      cnt("cables", "câble ou commun", "câbles et communs"), cnt("tags", "TAG", "TAG"), cnt("free", "mesure", "mesures")].join(", ");
+    const warn = [];
+    if (other) warn.push("Ces annotations ont été faites sur « " + esc(data.pdf.name) + " », pas sur ce plan.");
+    if (has) warn.push("Elles remplaceront les annotations actuelles.");
+    if (!warn.length) { applyImport(data.state); return; }
+    xStatus("<div>" + esc(f.name) + " : " + summary + ".</div><div>" + warn.join(" ") + "</div>" +
+      '<div class="row"><button class="go" id="xGo">Importer</button><button id="xNo">Annuler</button></div>');
+    $("xGo").addEventListener("click", () => applyImport(data.state));
+    $("xNo").addEventListener("click", () => xStatus(null));
+  });
+
+  function clearAnnotations() {
+    if (drawing) cancelDrawing();
+    if (rjDrawing) cancelRj();
+    setMode(null); select(null);
+    [...boxInfo.keys()].forEach(b => removeBox(b));
+    rjLines.slice().forEach(l => deleteRj(l));
+    if (cabDrawing) cancelCable();
+    cables.slice().forEach(deleteCable); cables = [];
+    implObjs.slice().forEach(deleteObj);
+    boxInfo = new Map(); rjLines = []; implObjs = []; tags = []; focusTag = null; boxCount = 0;
+    resetCalc(); scaleValue = null;
+  }
+
+  function applyImport(state) {
+    clearAnnotations();
+    restoreState(state);
+    xStatus("Modifications importées. Pensez à enregistrer pour les conserver.");
+    setTimeout(markDirty, 0); // non enregistré tant que l'on n'a pas cliqué « Enregistrer »
+  }
+
+  // --- Export du PDF annoté (annotations dessinées dans le PDF)
+  $("exportPdf").addEventListener("click", async () => {
+    if (!project) return;
+    if (!window.PDFLib) { xStatus("Le module d'export PDF n'a pas pu se charger. Rechargez la page.", true); return; }
+    xStatus("Préparation du PDF…");
+    try {
+      const bytes = await buildAnnotatedPdf();
+      const r = await offerFile(baseName() + " - annoté.pdf", new Blob([bytes], { type: "application/pdf" }));
+      xStatus(r === "declined" ? "Export annulé." : "PDF annoté exporté.");
+    } catch (e) {
+      console.error(e);
+      xStatus(esc(e.message || "L'export du PDF a échoué."), true);
+    }
+  });
+
+  const hexRgb = h => {
+    const n = parseInt(h.replace("#", ""), 16);
+    return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+  };
+
+  async function buildAnnotatedPdf() {
+    const { PDFDocument, StandardFonts, degrees, rgb } = PDFLib;
+    const doc = await PDFDocument.load(project.bytes.slice(), { ignoreEncryption: true });
+    const font = await doc.embedFont(StandardFonts.HelveticaBold);
+    const pages = doc.getPages();
+    const VIOLET = "#4C1D95", RJC = "#007A33";
+
+    // Outils de dessin pour une page, en coordonnées « fraction de page »
+    const ctx = n => {
+      const pg = pages[n - 1], vp = pageViews[n - 1].page.getViewport({ scale: 1 });
+      const W = vp.width, H = vp.height, u = Math.max(W, H) / 800;
+      const rot = pg.getRotation().angle || 0;
+      const P = (x, y) => { const [px, py] = vp.convertToPdfPoint(x * W, y * H); return { x: px, y: py }; };
+      // décalage en unités d'affichage (dx, dy en points vers la droite / le bas)
+      const PO = (x, y, dx, dy) => P(x + dx / W, y + dy / H);
+      return {
+        u, W, H,
+        poly(pts, color, dash, wf) {
+          for (let i = 1; i < pts.length; i++)
+            pg.drawLine({ start: P(pts[i - 1].x, pts[i - 1].y), end: P(pts[i].x, pts[i].y),
+              thickness: 1.6 * u * (wf || 1), color: hexRgb(color), dashArray: dash ? [5 * u, 3 * u] : undefined, lineCap: 1 });
+        },
+        dot(p, color, square) {
+          const c = P(p.x, p.y), r = 3 * u;
+          if (square) pg.drawRectangle({ x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r, color: hexRgb(color), borderColor: rgb(1, 1, 1), borderWidth: .8 * u });
+          else pg.drawCircle({ x: c.x, y: c.y, size: r, color: hexRgb(color), borderColor: rgb(1, 1, 1), borderWidth: .8 * u });
+        },
+        label(p, text, color, dx) {
+          const size = 7 * u;
+          text = String(text).replace(/[\u202F\u00A0]/g, " "); // espaces fines non encodables en WinAnsi
+          const at = PO(p.x, p.y, (dx || 6) * u, 2.5 * u);
+          const w = font.widthOfTextAtSize(text, size);
+          const bg = PO(p.x, p.y, (dx || 6) * u - 1.5 * u, 3.5 * u); // coin bas-gauche du texte
+          // fond blanc pour la lisibilité (dessiné dans l'orientation d'affichage)
+          pg.drawRectangle({ x: bg.x, y: bg.y, width: w + 3 * u, height: size + 2 * u, color: rgb(1, 1, 1), opacity: .85, rotate: degrees(rot) });
+          pg.drawText(text, { x: at.x, y: at.y, size, font, color: hexRgb(color), rotate: degrees(rot) });
+        },
+        box(b) {
+          const s = 6 * u, c = { x: +b.dataset.x, y: +b.dataset.y };
+          const A = PO(c.x, c.y, -s, -s), B = PO(c.x, c.y, s, -s), C = PO(c.x, c.y, s, s), D = PO(c.x, c.y, -s, s);
+          const col = hexRgb(VIOLET), t = 1.4 * u;
+          // une rotation de page (0/90/180/270) garde le carré aligné sur les axes
+          const xs = [A, B, C, D].map(q => q.x), ys = [A, B, C, D].map(q => q.y);
+          pg.drawRectangle({ x: Math.min(...xs), y: Math.min(...ys), width: 2 * s, height: 2 * s,
+            color: rgb(1, 1, 1), borderColor: col, borderWidth: t });
+          pg.drawLine({ start: A, end: C, thickness: t, color: col });
+          pg.drawLine({ start: B, end: D, thickness: t, color: col });
+          this.label(c, b.dataset.label, VIOLET, s + 3 * u);
+        },
+        // objets d'implantation (mêmes symboles qu'à l'écran)
+        obj(o) {
+          const c = P(o.x, o.y), ink = rgb(.07, .09, .15), white = rgb(1, 1, 1), k = .55 * u;
+          OBJ_PRIMS[o.kind].forEach(p => {
+            const w = (p.w || 1.6);
+            if (p.t === "circle") {
+              const q = PO(o.x, o.y, p.cx * k, p.cy * k);
+              if (p.fill === "ink") pg.drawCircle({ x: q.x, y: q.y, size: p.r * k, color: ink });
+              else pg.drawCircle({ x: q.x, y: q.y, size: p.r * k, color: p.fill === "white" ? white : undefined, borderColor: ink, borderWidth: w * k });
+            } else {
+              const opts = { x: c.x, y: c.y, scale: k, borderColor: ink, borderWidth: w, rotate: degrees(rot) };
+              if (p.fill === "white") opts.color = white;
+              if (p.fill === "ink") { opts.color = ink; delete opts.borderColor; delete opts.borderWidth; }
+              pg.drawSvgPath(p.d, opts);
+            }
+          });
+        }
+      };
+    };
+
+    // Lignes rattachées aux boîtes, puis les boîtes par-dessus
+    const boxes = [...boxInfo.keys()].filter(b => b.isConnected);
+    boxes.forEach(b => {
+      const c = ctx(+b.dataset.page), origin = { x: +b.dataset.x, y: +b.dataset.y };
+      boxInfo.get(b).lines.forEach(l => {
+        if (!l.points.length || (drawing && drawing.line === l)) return;
+        const color = l.kind === "td" ? VIOLET : CIRCUIT_COLORS[l.circuit];
+        c.poly([origin, ...l.points], color);
+        const end = l.points[l.points.length - 1];
+        c.dot(end, color, l.kind === "der");
+        if (l.section) c.label(end, l.section, color);
+      });
+    });
+    // Lignes libres : RJ45 et mesures
+    rjLines.filter(l => l.el.isConnected).forEach(l => {
+      const c = ctx(l.pageNum), mes = l.kind === "mes", color = mes ? l.color : RJC;
+      c.poly(l.points, color, mes);
+      const end = l.points[l.points.length - 1];
+      c.dot(end, color);
+      c.label(end, lineLabel(l), color);
+    });
+    cables.filter(cb => cb.el.isConnected && (cb.obj || cb.kind === "common")).forEach(cb =>
+      ctx(+cb.box.dataset.page).poly(cablePts(cb), cb.kind === "common" ? "#000000" : "#1E3A8A", false, cb.kind === "common" ? 2 : 1));
+    boxes.forEach(b => ctx(+b.dataset.page).box(b));
+    implObjs.filter(o => o.el.isConnected).forEach(o => ctx(o.pageNum).obj(o));
+
+    return doc.save();
+  }
+
+  // ---- Objets d'implantation : ECL, Inter, BP, PC, RJ ----
+  // objet : { kind, overlay, pageNum, x, y, el }
+  let implObjs = [], objKind = "ecl";
+  const OBJ_NAMES = { ecl: "ECL", inter: "Inter", bp: "BP", baes: "BAES", pc1: "1 PC", pc2: "2 PC", pc3: "3 PC", pc4: "4 PC", rj1: "1 RJ", rj2: "2 RJ", alim: "ALIM" };
+  // Boutons à menu : le choix du menu décide du symbole posé
+  const OBJ_GROUPS = {
+    cmd: { btn: "cmdBtn", picker: "cmdPicker", split: "cmdSplit", select: "cmdSelect", kinds: ["inter", "bp"], current: "inter" },
+    pc:  { btn: "pcBtn", picker: "pcPicker", split: "pcSplit", select: "pcSelect", kinds: ["pc1", "pc2", "pc3", "pc4"], current: "pc1" },
+    rj:  { btn: "rjObjBtn", picker: "rjObjPicker", split: "rjObjSplit", select: "rjObjSelect", kinds: ["rj1", "rj2"], current: "rj1" }
+  };
+
+  // Symboles décrits une seule fois (unités écran, centrés sur le point posé),
+  // rendus en SVG à l'écran et redessinés à l'identique dans le PDF exporté
+  const OBJ_PRIMS = (() => {
+    const dot = (cx, cy) => ({ t: "circle", cx, cy, r: 1.6, fill: "ink" });
+    const pc = (ox, oy) => [
+      { t: "path", d: `M${ox - 8} ${oy - 8} H${ox + 8} V${oy + 8} H${ox - 8} Z`, fill: "white" },
+      dot(ox - 4, oy - 3), dot(ox + 4, oy - 3), dot(ox, oy + 3.5)
+    ];
+    const jack = ox => [
+      { t: "path", d: `M${ox - 5} -4 H${ox + 5} V2 H${ox + 3} V4.5 H${ox - 3} V2 H${ox - 5} Z`, fill: "none", w: 1.3 },
+      { t: "path", d: `M${ox - 3} -4 V-1.5 M${ox - 1} -4 V-1.5 M${ox + 1} -4 V-1.5 M${ox + 3} -4 V-1.5`, fill: "none", w: 1 }
+    ];
+    return {
+      ecl: [{ t: "circle", cx: 0, cy: 0, r: 9, fill: "white" },
+            { t: "path", d: "M-6.4 -6.4 L6.4 6.4 M6.4 -6.4 L-6.4 6.4", fill: "none" }],
+      inter: [{ t: "path", d: "M0 -6 L0 -16", fill: "none" },
+              { t: "circle", cx: 0, cy: 0, r: 6, fill: "white" }],
+      bp: [{ t: "circle", cx: 0, cy: 0, r: 6, fill: "white" },
+           { t: "circle", cx: 0, cy: 0, r: 1.8, fill: "ink" }],
+      // rectangle 2 de large pour 1 de haut, flèche vers la gauche
+      baes: [{ t: "path", d: "M-12 -6 H12 V6 H-12 Z", fill: "white" },
+             { t: "path", d: "M7 0 H-7 M-3.5 -3.5 L-7 0 L-3.5 3.5", fill: "none" }],
+      // point d'où part un éclair en 3 segments vers le haut, terminé par une pointe de flèche
+      alim: [{ t: "circle", cx: 0, cy: 0, r: 2.2, fill: "ink" },
+             { t: "path", d: "M0 -1 L4 -7 L-3 -10 L1 -16.5", fill: "none" },
+             { t: "path", d: "M2.6 -20.2 L3.3 -15.6 L-1.1 -18.1 Z", fill: "ink" }],
+      pc1: pc(0, 0),
+      pc2: [...pc(-9, 0), ...pc(9, 0)],
+      pc3: [...pc(-18, 0), ...pc(0, 0), ...pc(18, 0)],
+      pc4: [...pc(-9, -9), ...pc(9, -9), ...pc(-9, 9), ...pc(9, 9)],
+      rj1: [{ t: "circle", cx: 0, cy: 0, r: 10, fill: "white" }, ...jack(0)],
+      rj2: [{ t: "path", d: "M-6 -10 H6 A10 10 0 0 1 6 10 H-6 A10 10 0 0 1 -6 -10 Z", fill: "white" },
+            ...jack(-6.5), ...jack(6.5)]
+    };
+  })();
+  // demi-largeur / demi-hauteur de la zone cliquable de chaque symbole
+  const OBJ_EXT = { ecl: [10, 10], inter: [7, 17], bp: [7, 7], baes: [13, 7], pc1: [9, 9], pc2: [18, 9], pc3: [27, 9], pc4: [18, 18], rj1: [11, 11], rj2: [17, 11], alim: [6, 21] };
+
+  function objSvg(kind) {
+    const [w, h] = OBJ_EXT[kind];
+    const parts = OBJ_PRIMS[kind].map(p => {
+      const sw = p.w || 1.6;
+      const fill = p.fill === "ink" ? "currentColor" : p.fill === "white" ? "#fff" : "none";
+      const stroke = p.fill === "ink" ? "none" : "currentColor";
+      return p.t === "circle"
+        ? `<circle cx="${p.cx}" cy="${p.cy}" r="${p.r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`
+        : `<path d="${p.d}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }).join("");
+    return `<svg viewBox="${-w} ${-h} ${2 * w} ${2 * h}" width="${2 * w}" height="${2 * h}">${parts}</svg>`;
+  }
+
+  HINTS.place = "Cliquez sur le plan pour placer l'objet. L'outil reste actif, Échap pour quitter.";
+
+  function startPlace(kind) {
+    const on = mode === "place" && objKind === kind;
+    setMode(null);
+    if (on) return;
+    objKind = kind;
+    setMode("place");
+  }
+  $("eclBtn").addEventListener("click", () => startPlace("ecl"));
+  // Boîte de dérivation : même outil que l'ancien bouton (pose d'une boîte numérotée BD1, BD2…)
+  $("boxBtn").addEventListener("click", () => setMode(mode === "box" ? null : "box"));
+  $("baesBtn").addEventListener("click", () => startPlace("baes"));
+  $("alimBtn").addEventListener("click", () => startPlace("alim"));
+  Object.values(OBJ_GROUPS).forEach(cfg => {
+    $(cfg.btn).addEventListener("click", () => startPlace(cfg.current));
+    $(cfg.select).addEventListener("change", e => {
+      cfg.current = e.target.value;
+      if (mode === "place" && cfg.kinds.includes(objKind)) objKind = cfg.current;
+    });
+  });
+
+  const AUTO_PREFIX = { bp: "BP", rj1: "RJ", rj2: "RJ" };
+  const isAutoTag = id => /^(BP|RJ)\d+$/.test(id || "");
+  function nextAutoTag(prefix) {
+    const used = new Set(implObjs.filter(o => o.el.isConnected && o.autoTag && o.autoTag.startsWith(prefix))
+      .map(o => parseInt(o.autoTag.slice(prefix.length), 10)));
+    let n = 1; while (used.has(n)) n++;
+    return prefix + n;
+  }
+
+  function createObj(overlay, pageNum, x, y, kind) {
+    const el = document.createElement("div");
+    el.className = "obj";
+    el.dataset.kind = kind;
+    el.title = OBJ_NAMES[kind] + " · glisser pour déplacer, clic droit pour supprimer";
+    el.innerHTML = objSvg(kind);
+    el.style.width = (2 * OBJ_EXT[kind][0]) + "px";
+    el.style.height = (2 * OBJ_EXT[kind][1]) + "px";
+    const o = { id: nextObjId++, kind, overlay, pageNum, x, y, el };
+    // BP et RJ : TAG automatique BPx / RJx (plus petit numéro libre)
+    if (AUTO_PREFIX[kind]) { o.autoTag = nextAutoTag(AUTO_PREFIX[kind]); el.dataset.autotag = o.autoTag; }
+    const pos = () => { el.dataset.x = o.x; el.dataset.y = o.y; el.style.left = (o.x * 100) + "%"; el.style.top = (o.y * 100) + "%"; redrawCables(); };
+    pos();
+    overlay.appendChild(el);
+    implObjs.push(o);
+    el.addEventListener("click", e => {
+      e.stopPropagation();
+      // Câblage : un clic sur un symbole termine le câble en cours
+      if (isCab(mode)) {
+        if (cabDrawing) cableEnd(o);
+        else $("hint").textContent = "Commencez par cliquer sur une boîte de dérivation.";
+        return;
+      }
+      // Distribution : sélection (orange) / consultation d'un TAG (bleu), sauf RJ et BP
+      if (toolMode === "dist" && !mode && canHighlight(o.kind)) distClick(o);
+      // BP et RJ : un clic affiche leur TAG automatique (si rien n'est sélectionné)
+      else if (toolMode === "dist" && !mode && o.autoTag) {
+        if (selection().length) { flashInfo("Un appareil déjà tagué ne peut pas être ajouté à la sélection en cours."); return; }
+        if (distSub) { flashInfo("Les BP et RJ ont un TAG automatique : ils ne peuvent pas rejoindre un autre TAG."); return; }
+        setFocusTag(focusTag === o.autoTag ? null : o.autoTag);
+      }
+    });
+    el.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || mode || toolMode !== "impl") return;
+      e.stopPropagation(); e.preventDefault();
+      el.setPointerCapture(e.pointerId); el.classList.add("dragging");
+      const move = ev => {
+        const r = overlay.getBoundingClientRect();
+        o.x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+        o.y = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+        pos();
+      };
+      const up = () => {
+        el.classList.remove("dragging");
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", up);
+      };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+    });
+    return o;
+  }
+
+  const canHighlight = kind => kind !== "bp" && !kind.startsWith("rj");
+  function setHighlight(o, on) {
+    o.hl = !!on && !o.tag;
+    o.el.dataset.hl = o.hl ? "1" : ""; // signale la modification (non enregistrée)
+    paintObj(o);
+    updateDistUi();
+  }
+
+  // ---- Système de TAG (disjoncteurs : D1, D2…) ----
+  // tag : { id: "D1", name, calibre, cable } ; appareillage : o.tag = "D1"
+  let tags = [], focusTag = null, infoTimer = null;
+  const tagById = id => tags.find(t => t.id === id);
+
+  // TAG d'un appareillage : TAG de disjoncteur (D…) ou TAG automatique des BP et RJ
+  const objTag = o => o.tag || o.autoTag || null;
+  function paintObj(o) {
+    const ot = objTag(o);
+    o.el.classList.toggle("hl", !!o.hl && !o.tag);
+    o.el.classList.toggle("tagged", !!o.tag && o.tag !== focusTag);
+    o.el.classList.toggle("tagsel", !!ot && ot === focusTag);
+  }
+  const selection = () => implObjs.filter(o => o.hl && !o.tag && o.el.isConnected);
+
+  function distClick(o) {
+    // sous-modes d'un TAG consulté : ajouter / retirer des appareillages
+    if (focusTag && distSub === "add") {
+      if (!o.tag) {
+        o.tag = focusTag; o.hl = false; o.el.dataset.hl = ""; o.el.dataset.tag = focusTag;
+        paintObj(o); updateDistUi();
+      } else if (o.tag !== focusTag) flashInfo("Cet appareil appartient déjà à " + o.tag + ".");
+      return;
+    }
+    if (focusTag && distSub === "remove") {
+      if (o.tag === focusTag) {
+        o.tag = null; o.el.dataset.tag = "";
+        paintObj(o); pruneTags();
+      } else flashInfo("Cliquez sur un appareil de " + focusTag + " (en bleu) pour le retirer.");
+      return;
+    }
+    if (o.tag) {
+      // un appareil tagué ne se sélectionne que si rien d'autre ne l'est
+      if (selection().length) {
+        flashInfo("Un appareil déjà tagué ne peut pas être ajouté à la sélection en cours.");
+        return;
+      }
+      setFocusTag(focusTag === o.tag ? null : o.tag);
+      return;
+    }
+    if (focusTag) setFocusTag(null);
+    setHighlight(o, !o.hl);
+  }
+
+  function setFocusTag(id) {
+    focusTag = id;
+    distSub = null;
+    implObjs.forEach(paintObj);
+    updateDistUi();
+  }
+
+  // ---- Actions sur le TAG consulté ----
+  let distSub = null, delArmed = null; // distSub : null | "add" | "remove"
+  function setDistSub(s) {
+    distSub = focusTag ? s : null;
+    updateDistUi();
+  }
+  $("tagAddBtn").addEventListener("click", () => setDistSub(distSub === "add" ? null : "add"));
+  $("tagRemoveBtn").addEventListener("click", () => setDistSub(distSub === "remove" ? null : "remove"));
+  $("tagDelBtn").addEventListener("click", () => {
+    if (!focusTag) return;
+    const btn = $("tagDelBtn");
+    if (!delArmed) {
+      // premier clic : demande de confirmation
+      btn.classList.add("confirm"); btn.textContent = "Confirmer la suppression de " + focusTag;
+      delArmed = setTimeout(disarmDel, 3500);
+      return;
+    }
+    disarmDel();
+    const id = focusTag;
+    implObjs.forEach(o => { if (o.tag === id) { o.tag = null; o.el.dataset.tag = ""; } });
+    tags = tags.filter(t => t.id !== id);
+    setFocusTag(null);
+  });
+  function disarmDel() {
+    clearTimeout(delArmed); delArmed = null;
+    $("tagDelBtn").classList.remove("confirm"); $("tagDelBtn").textContent = "Suppr TAG";
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && distSub && $("tagForm").hidden) { e.stopImmediatePropagation(); setDistSub(null); }
+  }, true);
+
+  function flashInfo(text) {
+    clearTimeout(infoTimer);
+    const el = $("tagInfo");
+    el.className = "tag-info warn"; el.hidden = false; el.textContent = text;
+    infoTimer = setTimeout(() => { infoTimer = null; updateDistUi(); }, 2800);
+  }
+
+  function updateDistUi() {
+    paintTagNet(); // boîtes, câbles et communs du TAG consulté
+    updateCalc();
+    const n = selection().length;
+    $("lierBtn").disabled = !n;
+    $("lierBtn").title = n ? "Lier les " + n + " appareillages sélectionnés à un disjoncteur" : "Sélectionnez d'abord des appareillages";
+    if (!n && !tagEditing && !$("tagForm").hidden) closeTagForm();
+    // boutons du TAG consulté
+    const ft = focusTag && tagById(focusTag);
+    $("tagActions").hidden = !ft;
+    if (!ft) { distSub = null; disarmDel(); }
+    $("tagAddBtn").setAttribute("aria-pressed", distSub === "add");
+    $("tagRemoveBtn").setAttribute("aria-pressed", distSub === "remove");
+    $("tagSubHint").hidden = !distSub;
+    if (distSub) $("tagSubHint").textContent = distSub === "add"
+      ? "Cliquez sur des appareils non tagués pour les ajouter à " + focusTag + ". Échap pour terminer."
+      : "Cliquez sur des appareils de " + focusTag + " pour les retirer. Échap pour terminer.";
+    if (infoTimer) return;
+    const el = $("tagInfo"), t = focusTag && tagById(focusTag);
+    if (!t && isAutoTag(focusTag)) {
+      // TAG automatique d'un BP ou d'un RJ : pas d'informations à saisir
+      el.className = "tag-info"; el.hidden = false;
+      el.innerHTML = "<strong></strong><span></span>";
+      el.querySelector("strong").textContent = focusTag;
+      el.querySelector("span").textContent = focusTag.startsWith("BP") ? "Bouton poussoir" : "Prise RJ45";
+      return;
+    }
+    if (!t) { el.hidden = true; return; }
+    const count = implObjs.filter(o => o.tag === t.id && o.el.isConnected).length;
+    el.className = "tag-info"; el.hidden = false;
+    el.innerHTML = "<strong></strong><span><b>Nom :</b> <i></i></span><span><b>Calibre :</b> <i></i></span><span><b>Câble :</b> <i></i></span><span class=\"tag-count\"></span><button type=\"button\" class=\"tag-edit\" title=\"Modifier les informations\" aria-label=\"Modifier les informations du TAG\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20h4L19 9l-4-4L4 16z\"/><path d=\"M13.5 6.5l4 4\"/></svg></button>";
+    el.querySelector("strong").textContent = t.id;
+    const vals = el.querySelectorAll("i");
+    vals[0].textContent = t.name; vals[1].textContent = t.calibre; vals[2].textContent = t.cable;
+    vals[0].style.fontStyle = vals[1].style.fontStyle = vals[2].style.fontStyle = "normal";
+    el.querySelector(".tag-count").textContent = count + (count > 1 ? " appareillages" : " appareillage");
+  }
+
+  // numéro de TAG : plus petit numéro libre, comme pour les boîtes
+  function nextTagId() {
+    const used = new Set(tags.map(t => parseInt(t.id.slice(1), 10)));
+    let n = 1; while (used.has(n)) n++;
+    return "D" + n;
+  }
+
+  function openTagForm() {
+    tagEditing = null;
+    $("tagForm").querySelector(".tag-pop-title").innerHTML = 'Nouveau TAG <strong id="tagNew"></strong> · <span id="tagCount"></span>';
+    $("tagForm").querySelector(".go").textContent = "Appliquer le TAG";
+    const n = selection().length; if (!n) return;
+    $("tagNew").textContent = nextTagId();
+    $("tagCount").textContent = n + (n > 1 ? " appareillages" : " appareillage");
+    ["tagName", "tagCal", "tagCable"].forEach(id => { $(id).value = ""; });
+    $("tagForm").hidden = false;
+    $("tagName").focus();
+  }
+  function closeTagForm() { $("tagForm").hidden = true; tagEditing = null; }
+
+  // Modification des informations d'un TAG existant (crayon de la bulle)
+  let tagEditing = null;
+  function openTagEdit(id) {
+    const t = tagById(id); if (!t) return;
+    tagEditing = id;
+    const title = $("tagForm").querySelector(".tag-pop-title");
+    title.innerHTML = "Modifier le TAG <strong></strong>";
+    title.querySelector("strong").textContent = id;
+    $("tagForm").querySelector(".go").textContent = "Enregistrer";
+    $("tagName").value = t.name; $("tagCal").value = t.calibre; $("tagCable").value = t.cable;
+    $("tagForm").hidden = false;
+    $("tagName").focus(); $("tagName").select();
+  }
+  $("tagInfo").addEventListener("click", e => {
+    if (e.target.closest(".tag-edit") && focusTag) openTagEdit(focusTag);
+  });
+
+  $("lierBtn").addEventListener("click", () => { $("tagForm").hidden ? openTagForm() : closeTagForm(); });
+  $("tagCancel").addEventListener("click", closeTagForm);
+  $("tagForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const name = $("tagName").value.trim(), calibre = $("tagCal").value.trim(), cable = $("tagCable").value.trim();
+    if (!name) return $("tagName").focus();
+    if (!calibre) return $("tagCal").focus();
+    if (!cable) return $("tagCable").focus();
+    if (tagEditing) {
+      const t = tagById(tagEditing);
+      if (t) {
+        t.name = name; t.calibre = calibre; t.cable = cable;
+        // signale la modification (non enregistrée)
+        implObjs.filter(o => o.tag === t.id).forEach(o => { o.el.dataset.tag = ""; o.el.dataset.tag = t.id; });
+        markDirty();
+      }
+      closeTagForm();
+      updateDistUi();
+      return;
+    }
+    const sel = selection(); if (!sel.length) return closeTagForm();
+    const id = nextTagId();
+    tags.push({ id, name, calibre, cable });
+    sel.forEach(o => { o.tag = id; o.hl = false; o.el.dataset.hl = ""; o.el.dataset.tag = id; paintObj(o); });
+    closeTagForm();
+    updateDistUi();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !$("tagForm").hidden) { e.stopImmediatePropagation(); closeTagForm(); }
+  }, true);
+  document.addEventListener("pointerdown", e => {
+    if (e.target.closest && e.target.closest(".tag-edit")) return;
+    if (!$("tagForm").hidden && !e.target.closest(".tag-wrap")) closeTagForm();
+  }, true);
+
+  // un TAG sans plus aucun appareillage disparaît
+  function pruneTags() {
+    tags = tags.filter(t => implObjs.some(o => o.tag === t.id && o.el.isConnected));
+    if (focusTag && !tagById(focusTag) && !(isAutoTag(focusTag) && implObjs.some(o => o.autoTag === focusTag && o.el.isConnected))) { focusTag = null; distSub = null; implObjs.forEach(paintObj); }
+    updateDistUi();
+  }
+
+  function deleteObj(o) {
+    cables.filter(c => c.obj === o).forEach(deleteCable);
+    o.el.remove();
+    implObjs = implObjs.filter(x => x !== o);
+    if (o.tag || o.autoTag) pruneTags(); else updateDistUi();
+  }
+
+  // ---- Câblage (Distribution) : boîte de dérivation → coins → symbole ----
+  // câble : { box, obj, overlay, el, points: [{ x, y, handle }] } ; ses extrémités suivent la boîte et le symbole
+  let cables = [], cabDrawing = null, nextObjId = 1;
+  HINTS.cable = "Cliquez sur une boîte de dérivation pour commencer un câble. Échap pour quitter.";
+  const isCab = m => m === "cable" || m === "common";
+  HINTS.common = "Cliquez sur une boîte de dérivation pour tracer son commun. Échap pour quitter.";
+  function startCableTool(kind) {
+    if (mode === kind) { setMode(null); return; }
+    // activer le Câblage désélectionne tout
+    implObjs.forEach(o => { if (o.hl) setHighlight(o, false); });
+    if (focusTag) setFocusTag(null);
+    closeTagForm();
+    select(null);
+    setMode(kind);
+  }
+  $("cablBtn").addEventListener("click", () => startCableTool("cable"));
+  $("commonBtn").addEventListener("click", () => startCableTool("common"));
+  // boîte de départ retenue : elle reste sélectionnée (encadrée) d'un câble à l'autre
+  let cabSource = null;
+  function setCabSource(b) {
+    if (b && mode === "common" && cables.some(c => c.kind === "common" && c.box === b && c.el.isConnected)) {
+      $("hint").textContent = b.dataset.label + " a déjà son commun (un seul par boîte).";
+      return;
+    }
+    if (cabDrawing) cancelCable();
+    if (cabSource) cabSource.classList.remove("cab-src");
+    cabSource = b;
+    if (b) {
+      b.classList.add("cab-src");
+      startCabDraw();
+      $("hint").textContent = mode === "common"
+        ? "Commun de " + b.dataset.label + " : cliquez pour poser des coins, puis cliquez sur une autre boîte pour l'y relier, ou double-cliquez pour le terminer sans liaison. Échap pour annuler."
+        : "Cliquez sur le plan pour ajouter des coins, puis sur un symbole pour terminer. Échap pour annuler.";
+    } else $("hint").textContent = HINTS[mode === "common" ? "common" : "cable"];
+  }
+  function startCabDraw() {
+    cabDrawing = newCable(cabSource, true);
+    drawCable(cabDrawing.cable);
+    setCabPreview(+cabSource.dataset.x, +cabSource.dataset.y);
+  }
+  // Échap : annule le câble en cours, puis désélectionne la boîte, puis quitte l'outil
+  function cableEscape() {
+    if (cabDrawing && cabDrawing.cable.points.length) { cancelCable(); startCabDraw(); }
+    else if (cabSource) setCabSource(null);
+    else setMode(null);
+  }
+
+  function newCable(box, withPreview, kind) {
+    kind = kind || (mode === "common" ? "common" : "cable");
+    const overlay = boxInfo.get(box).overlay, svg = getSvg(overlay);
+    const el = document.createElementNS(SVGNS, "polyline");
+    el.setAttribute("class", kind === "common" ? "cab-line common" : "cab-line"); el.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.appendChild(el);
+    let preview = null;
+    if (withPreview) {
+      preview = document.createElementNS(SVGNS, "line");
+      preview.setAttribute("class", "cab-preview"); preview.setAttribute("vector-effect", "non-scaling-stroke");
+      svg.appendChild(preview);
+    }
+    return { cable: { kind, box, obj: null, overlay, el, points: [] }, preview };
+  }
+  function addCableCorner(c, x, y) {
+    const p = { x, y };
+    p.handle = makeFreeHandle(c.overlay, p, () => drawCable(c));
+    p.handle.className = "td-vertex"; p.handle.dataset.kind = c.kind === "common" ? "common" : "cab";
+    p.handle.title = (c.kind === "common" ? "Coin du commun" : "Coin de câble") + " · glisser pour déplacer";
+    c.points.push(p);
+  }
+
+  function cableBoxClick(b) {
+    // commun en cours : un clic sur une autre boîte l'y connecte (et lui transmet ses TAG)
+    if (mode === "common" && cabDrawing && b !== cabDrawing.cable.box) { commonToBox(b); return; }
+    if (cabDrawing && cabDrawing.cable.points.length) { $("hint").textContent = "Terminez le câble sur un symbole, ou Échap pour l'annuler."; return; }
+    if (!boxInfo.get(b)) return;
+    setCabSource(cabSource === b ? null : b);
+  }
+  function cableCorner(overlay, x, y) {
+    if (!cabDrawing) { $("hint").textContent = "Commencez par cliquer sur une boîte de dérivation."; return; }
+    const c = cabDrawing.cable;
+    if (overlay !== c.overlay) { $("hint").textContent = "Le câble doit rester sur la page de sa boîte."; return; }
+    // un double-clic envoie deux clics au même endroit : pas de coin en double
+    const r = overlay.getBoundingClientRect(), last = c.points[c.points.length - 1];
+    if (last && Math.hypot((last.x - x) * r.width, (last.y - y) * r.height) < 6) return;
+    addCableCorner(c, x, y);
+    drawCable(c);
+    setCabPreview(x, y);
+  }
+  function cableEnd(o) {
+    const c = cabDrawing.cable;
+    if (o.overlay !== c.overlay) { $("hint").textContent = "Le symbole doit être sur la même page que la boîte."; return; }
+    c.obj = o;
+    cabDrawing.preview.remove();
+    cabDrawing = null;
+    cables.push(c);
+    drawCable(c);
+    updateDistUi();
+    // câble : la boîte reste sélectionnée ; commun : un seul par boîte, on passe à la suivante
+    if (c.kind === "common") setCabSource(null); else startCabDraw();
+  }
+  // Commun : un double-clic sur le plan termine le trait sur le dernier coin
+  function commonFinish(e, overlay) {
+    if (!cabDrawing || overlay !== cabDrawing.cable.overlay) return;
+    e.preventDefault();
+    const c = cabDrawing.cable;
+    if (!c.points.length) return;
+    cabDrawing.preview.remove();
+    cabDrawing = null;
+    cables.push(c);
+    drawCable(c);
+    setCabSource(null);
+  }
+  function cancelCable() {
+    const { cable: c, preview } = cabDrawing;
+    preview.remove(); c.el.remove();
+    c.points.forEach(p => p.handle.remove());
+    cabDrawing = null;
+  }
+  function commonToBox(b) {
+    const c = cabDrawing.cable;
+    if (boxInfo.get(b).overlay !== c.overlay) { $("hint").textContent = "La boîte doit être sur la même page."; return; }
+    c.toBox = b;
+    cabDrawing.preview.remove();
+    cabDrawing = null;
+    cables.push(c);
+    drawCable(c);
+    setCabSource(null);
+    updateDistUi();
+  }
+  function deleteCable(c) {
+    c.el.remove();
+    c.points.forEach(p => p.handle.remove());
+    cables = cables.filter(x => x !== c);
+    updateDistUi();
+  }
+
+  function cablePts(c) {
+    const pts = [{ x: +c.box.dataset.x, y: +c.box.dataset.y }, ...c.points];
+    if (c.obj) pts.push({ x: c.obj.x, y: c.obj.y });
+    else if (c.toBox) pts.push({ x: +c.toBox.dataset.x, y: +c.toBox.dataset.y });
+    return pts;
+  }
+
+  // ---- Propagation des TAG : appareillage → câble → boîte → commun → boîte suivante ----
+  // Calculée à la volée (rien n'est stocké) : une boîte reçoit le TAG de chaque appareillage
+  // tagué qui lui est câblé, et le commun d'une boîte porte et transmet tous ses TAG.
+  function computeBoxTags() {
+    const bt = new Map();
+    boxInfo.forEach((_, b) => { if (b.isConnected) bt.set(b, new Set()); });
+    cables.forEach(c => {
+      if (c.kind !== "common" && c.obj && objTag(c.obj) && bt.has(c.box)) bt.get(c.box).add(objTag(c.obj));
+    });
+    let changed = true;
+    while (changed) {
+      changed = false;
+      cables.forEach(c => {
+        if (c.kind !== "common" || !c.toBox) return;
+        const from = bt.get(c.box), to = bt.get(c.toBox);
+        if (!from || !to) return;
+        from.forEach(t => { if (!to.has(t)) { to.add(t); changed = true; } });
+      });
+    }
+    return bt;
+  }
+  function cableTags(c, bt) {
+    if (c.kind === "common") return bt.get(c.box) || new Set();
+    return new Set(c.obj && objTag(c.obj) ? [objTag(c.obj)] : []);
+  }
+  const tagList = s => [...s].sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1))).join(", ");
+  function paintTagNet() {
+    const bt = computeBoxTags();
+    bt.forEach((set, b) => b.classList.toggle("tagsel", !!focusTag && set.has(focusTag)));
+    cables.forEach(c => c.el.classList.toggle("tagsel", !!focusTag && cableTags(c, bt).has(focusTag)));
+  }
+  function drawCable(c) {
+    c.el.setAttribute("points", cablePts(c).map(p => p.x + "," + p.y).join(" "));
+    c.points.forEach(p => { p.handle.style.left = (p.x * 100) + "%"; p.handle.style.top = (p.y * 100) + "%"; });
+    updateCalc();
+  }
+  function redrawCables() {
+    cables.forEach(drawCable);
+    if (cabDrawing) drawCable(cabDrawing.cable);
+  }
+  function setCabPreview(x, y) {
+    const pts = cablePts(cabDrawing.cable), f = pts[pts.length - 1], pv = cabDrawing.preview;
+    pv.setAttribute("x1", f.x); pv.setAttribute("y1", f.y);
+    pv.setAttribute("x2", x); pv.setAttribute("y2", y);
+  }
+  function cablePreview(e, overlay) {
+    if (!cabDrawing || overlay !== cabDrawing.cable.overlay) return;
+    const r = overlay.getBoundingClientRect();
+    setCabPreview((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  }
+
+  // ---- Modes du bandeau : Implantation / Distribution ----
+  let toolMode = null; // null | "impl" | "dist"
+  function setToolMode(m) {
+    setMode(null);
+    toolMode = m;
+    $("toolsMain").hidden = !!m;
+    $("toolsImpl").hidden = m !== "impl";
+    $("toolsDist").hidden = m !== "dist";
+    document.body.classList.toggle("tool-impl", m === "impl");
+    document.body.classList.toggle("tool-dist", m === "dist");
+    if (m !== "dist") { closeTagForm(); if (focusTag) setFocusTag(null); }
+    updateDistUi();
+    placeCalc();
+  }
+  $("implBtn").addEventListener("click", () => { setToolMode("impl"); $("implClose").focus(); });
+  $("implClose").addEventListener("click", () => { setToolMode(null); $("implBtn").focus(); });
+  $("distBtn").addEventListener("click", () => { setToolMode("dist"); $("distClose").focus(); });
+  $("distClose").addEventListener("click", () => { setToolMode(null); $("distBtn").focus(); });
+
+  // ---- Retour à l'accueil ----
+  function goHome() {
+    setToolMode(null);
+    $("homePop").hidden = true;
+    xOpen(false); closeContext();
+    clearAnnotations();
+    if (pdfDoc) { pdfDoc.destroy(); pdfDoc = null; }
+    renderToken++;
+    pageViews.length = 0; pagesEl.innerHTML = "";
+    project = null; dirty = false;
+    setSaveState(""); $("saveState").classList.remove("dirty");
+    app.hidden = true; welcome.hidden = false;
+    errorBox.textContent = "";
+    document.title = "Outil métré AO V2";
+    window.scrollTo(0, 0);
+    renderSaved();
+  }
+  $("homeBtn").addEventListener("click", () => {
+    if (!dirty) { goHome(); return; }
+    $("homePop").hidden = !$("homePop").hidden;
+  });
+  $("homeSave").addEventListener("click", async () => { await saveNow(); if (!dirty) goHome(); });
+  $("homeLeave").addEventListener("click", goHome);
+  $("homeCancel").addEventListener("click", () => { $("homePop").hidden = true; });
+  document.addEventListener("pointerdown", e => {
+    if (!$("homePop").hidden && !e.target.closest(".home")) $("homePop").hidden = true;
+  }, true);
+
+  // Liste des travaux enregistrés sur l'écran d'accueil
+  async function renderSaved() {
+    const items = (await idbAll("projects")).sort((a, b) => b.updatedAt - a.updatedAt);
+    const list = $("savedList");
+    list.innerHTML = "";
+    $("saved").hidden = !items.length;
+    items.forEach(it => {
+      const li = document.createElement("li");
+      const meta = document.createElement("div"); meta.className = "meta";
+      const nm = document.createElement("div"); nm.className = "name"; nm.textContent = it.name;
+      const dt = document.createElement("div"); dt.className = "date";
+      const n = (it.state.boxes || []).length;
+      dt.textContent = "Enregistré le " + new Date(it.updatedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })
+        + " · " + n + (n > 1 ? " boîtes" : " boîte");
+      meta.append(nm, dt);
+      const go = document.createElement("button"); go.className = "resume"; go.textContent = "Reprendre";
+      go.addEventListener("click", async () => {
+        const f = await idbGet("files", it.id);
+        if (!f) { errorBox.textContent = "Le PDF de ce travail n'est plus disponible. Importez-le à nouveau : vos annotations seront restaurées."; return; }
+        openBytes(it.name, new Uint8Array(f.bytes), it);
+      });
+      const del = document.createElement("button"); del.className = "forget"; del.textContent = "Supprimer";
+      del.addEventListener("click", async () => {
+        if (!del.classList.contains("confirm")) { del.classList.add("confirm"); del.textContent = "Confirmer"; return; }
+        await idbDel("projects", it.id).catch(() => {}); await idbDel("files", it.id).catch(() => {});
+        renderSaved();
+      });
+      li.append(meta, go, del);
+      list.appendChild(li);
+    });
+  }
+  renderSaved();
+
+  // ---- Fenêtre Calcul ----
+  // Les longueurs sont calculées en points PDF (taille réelle de la page),
+  // puis converties en mètres avec l'échelle issue de la première mesure.
+  let metersPerPt = null, meas = null, calcQueued = false;
+  const fmt = n => n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function placeCalc() {
+    document.documentElement.style.setProperty("--calc-top", ($("bars").getBoundingClientRect().bottom + 12) + "px");
+  }
+  window.addEventListener("resize", placeCalc);
+  $("calcToggle").addEventListener("click", () => {
+    const c = $("calc").classList.toggle("collapsed");
+    $("calcToggle").setAttribute("aria-expanded", !c);
+    $("calcToggle").setAttribute("aria-label", c ? "Agrandir la fenêtre" : "Réduire la fenêtre");
+    $("calcToggle").innerHTML = c
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg>';
+  });
+
+  function pageSizePt(n) {
+    const vp = pageViews[n - 1].page.getViewport({ scale: 1 });
+    return [vp.width, vp.height];
+  }
+  function polyLengthPt(pageNum, pts) {
+    const [W, H] = pageSizePt(pageNum);
+    let len = 0;
+    for (let i = 1; i < pts.length; i++)
+      len += Math.hypot((pts[i].x - pts[i - 1].x) * W, (pts[i].y - pts[i - 1].y) * H);
+    return len;
+  }
+
+  function resetCalc() {
+    metersPerPt = null; clearMeasure();
+    refreshMesLabels();
+    $("calcSetup").hidden = false; $("calcResults").hidden = true;
+    $("measureBtn").hidden = false; $("measureInput").hidden = true;
+  }
+
+  function clearMeasure() {
+    if (meas) { meas.svgLine && meas.svgLine.remove(); meas.dots.forEach(d => d.remove()); }
+    meas = null;
+  }
+
+  $("measureBtn").addEventListener("click", () => {
+    clearMeasure(); setMode(null); select(null);
+    meas = { stage: 1, dots: [] };
+    setMode("measure");
+  });
+  $("measureRedo").addEventListener("click", () => { resetCalc(); $("measureBtn").click(); });
+  $("measureCancel").addEventListener("click", () => { resetCalc(); $("measureBtn").click(); });
+
+  function measureClick(overlay, pageNum, x, y) {
+    if (!meas) return;
+    if (meas.stage === 1) {
+      const svg = getSvg(overlay);
+      const l = document.createElementNS(SVGNS, "line");
+      l.setAttribute("class", "measure-line");
+      l.setAttribute("vector-effect", "non-scaling-stroke");
+      ["x1", "x2"].forEach(a => l.setAttribute(a, x)); ["y1", "y2"].forEach(a => l.setAttribute(a, y));
+      svg.appendChild(l);
+      Object.assign(meas, { stage: 2, overlay, pageNum, p1: { x, y }, svgLine: l });
+      meas.dots.push(measureDot(overlay, x, y));
+      $("hint").textContent = "Cliquez sur la fin du segment de référence. Échap pour annuler.";
+    } else if (meas.stage === 2) {
+      if (overlay !== meas.overlay) { $("hint").textContent = "La fin du segment doit être sur la même page."; return; }
+      meas.p2 = { x, y }; meas.stage = 3;
+      meas.svgLine.setAttribute("x2", x); meas.svgLine.setAttribute("y2", y);
+      meas.dots.push(measureDot(overlay, x, y));
+      meas.lengthPt = polyLengthPt(meas.pageNum, [meas.p1, meas.p2]);
+      setMode(null);
+      $("measureBtn").hidden = true; $("measureInput").hidden = false;
+      $("calc").classList.remove("collapsed");
+      $("measureValue").value = ""; $("measureValue").focus();
+    }
+  }
+
+  function measureDot(overlay, x, y) {
+    const d = document.createElement("div");
+    d.className = "measure-dot";
+    d.style.left = (x * 100) + "%"; d.style.top = (y * 100) + "%";
+    overlay.appendChild(d);
+    return d;
+  }
+
+  function measurePreview(e, overlay) {
+    if (!meas || meas.stage !== 2 || overlay !== meas.overlay) return;
+    const r = overlay.getBoundingClientRect();
+    meas.svgLine.setAttribute("x2", (e.clientX - r.left) / r.width);
+    meas.svgLine.setAttribute("y2", (e.clientY - r.top) / r.height);
+  }
+
+  function validateMeasure() {
+    const v = parseFloat(String($("measureValue").value).replace(",", "."));
+    if (!meas || meas.stage !== 3) return;
+    if (!(v > 0)) { $("measureValue").focus(); return; }
+    if (meas.lengthPt < 1) { resetCalc(); return; }
+    metersPerPt = v / meas.lengthPt;
+    scaleValue = v;
+    clearMeasure();
+    $("calcSetup").hidden = true; $("calcResults").hidden = false;
+    refreshMesLabels();
+    $("scaleInfo").textContent = "Échelle définie par un segment de " + fmt(v) + " m.";
+    updateCalc(true);
+  }
+  $("measureOk").addEventListener("click", validateMeasure);
+  $("measureValue").addEventListener("keydown", e => { if (e.key === "Enter") validateMeasure(); });
+
+  // Regroupe les mises à jour (pendant un glisser, une seule par image)
+  function updateCalc(now) {
+    if (metersPerPt === null) return;
+    if (now === true) return renderCalc();
+    if (calcQueued) return;
+    calcQueued = true;
+    requestAnimationFrame(() => { calcQueued = false; renderCalc(); });
+  }
+
+  // ---- Métrés par TAG : somme des longueurs de tous les traits (câbles et communs) portant le TAG ----
+  function tagMetres() {
+    const bt = computeBoxTags(), sums = new Map();
+    // tous les TAG existants, même sans trait (0 m)
+    tags.forEach(t => sums.set(t.id, 0));
+    implObjs.forEach(o => { if (o.el.isConnected && o.autoTag) sums.set(o.autoTag, 0); });
+    cables.forEach(c => {
+      if (!c.el.isConnected || (!c.obj && !c.toBox && c.kind !== "common")) return;
+      const len = polyLengthPt(+c.box.dataset.page, cablePts(c)) * metersPerPt;
+      cableTags(c, bt).forEach(t => sums.set(t, (sums.get(t) || 0) + len));
+    });
+    const order = id => { const m = /^(D|BP|RJ)(\d+)$/.exec(id) || [0, "Z", 0]; return [{ D: 0, BP: 1, RJ: 2 }[m[1]] ?? 3, +m[2]]; };
+    return [...sums.entries()].sort((a, b) => { const x = order(a[0]), y = order(b[0]); return x[0] - y[0] || x[1] - y[1]; });
+  }
+  function renderTagCalc() {
+    const list = $("tagCalcList");
+    list.innerHTML = "";
+    const rows = tagMetres();
+    if (!rows.length) { list.innerHTML = '<li class="none">Aucun TAG sur le plan.</li>'; return; }
+    rows.forEach(([id, m]) => {
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "cat";
+      name.textContent = id;
+      const val = document.createElement("span");
+      val.className = "len"; val.textContent = fmt(m) + " m";
+      li.append(name, val);
+      list.appendChild(li);
+    });
+  }
+
+  function renderCalc() {
+    renderTagCalc();
+    const list = $("calcList");
+    list.innerHTML = "";
+    const boxes = [...boxInfo.keys()].filter(b => b.isConnected)
+      .sort((a, b) => parseInt(a.dataset.label.slice(2)) - parseInt(b.dataset.label.slice(2)));
+    renderRj();
+    if (!boxes.length) {
+      list.innerHTML = '<li class="none">Aucune boîte de dérivation sur le plan.</li>';
+      renderDer([]);
+      return;
+    }
+    boxes.forEach(b => {
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "bd"; name.textContent = b.dataset.label;
+      const val = document.createElement("span");
+      const td = boxInfo.get(b).lines.find(l => l.kind === "td" && l.points.length);
+      if (td) {
+        const m = polyLengthPt(+b.dataset.page, [{ x: +b.dataset.x, y: +b.dataset.y }, ...td.points]) * metersPerPt + tdExtra();
+        val.className = "len"; val.textContent = fmt(m) + " m";
+      } else {
+        val.className = "none"; val.textContent = "pas de ligne vers TD";
+      }
+      li.append(name, val);
+      list.appendChild(li);
+    });
+    renderDer(boxes);
+  }
+
+  // Somme des lignes de dérivation par catégorie (ALIM détaillé par section)
+  const tdExtra = () => {
+    const v = parseFloat(String($("tdExtra").value).replace(",", "."));
+    return v > 0 ? v : 0;
+  };
+  $("tdExtra").addEventListener("input", () => updateCalc(true));
+
+  // Total des lignes RJ45 : longueur mesurée + forfait par ligne
+  const RJ_EXTRA = 5;
+  function renderRj() {
+    const list = $("rjList");
+    list.innerHTML = "";
+    const lines = rjLines.filter(l => l.kind === "rj" && l.el.isConnected);
+    if (!lines.length) {
+      list.innerHTML = '<li class="none">Aucune ligne RJ45 sur le plan.</li>';
+      return;
+    }
+    ["1x4P", "2x4P"].forEach(v => {
+      const group = lines.filter(l => l.variant === v);
+      if (!group.length) return;
+      const total = group.reduce((t, l) => t + polyLengthPt(l.pageNum, l.points) * metersPerPt + RJ_EXTRA, 0);
+      const li = document.createElement("li");
+      li.innerHTML = '<span class="cat"><i style="--c:#007A33"></i>' + v + ' (' + group.length +
+        (group.length > 1 ? " lignes" : " ligne") + ')</span><span class="len">' + fmt(total) + " m</span>";
+      list.appendChild(li);
+    });
+  }
+
+  // Longueur forfaitaire ajoutée à chaque ligne (en mètres)
+  const DER_EXTRA = { PC: 3, ECL: 1 };
+  const DER_ORDER = ["ECL", "BAES", "PC", "ALIM 3G1.5", "ALIM 3G2.5", "ALIM 3G6", "ALIM 5G1.5", "ALIM 5G2.5"];
+  function renderDer(boxes) {
+    const list = $("derList");
+    list.innerHTML = "";
+    const sums = {};
+    boxes.forEach(b => {
+      const origin = { x: +b.dataset.x, y: +b.dataset.y };
+      boxInfo.get(b).lines.forEach(l => {
+        if (l.kind !== "der" || !l.points.length) return;
+        const key = l.circuit === "ALIM" ? "ALIM " + l.section : l.circuit;
+        sums[key] = (sums[key] || 0) + polyLengthPt(+b.dataset.page, [origin, ...l.points]) * metersPerPt
+          + (DER_EXTRA[l.circuit] || 0);
+      });
+    });
+    const keys = DER_ORDER.filter(k => k in sums);
+    if (!keys.length) {
+      list.innerHTML = '<li class="none">Aucune ligne de dérivation sur le plan.</li>';
+      return;
+    }
+    keys.forEach(k => {
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "cat";
+      const sw = document.createElement("i");
+      sw.style.setProperty("--c", CIRCUIT_COLORS[k.split(" ")[0]]);
+      name.append(sw, document.createTextNode(k));
+      const val = document.createElement("span");
+      val.className = "len"; val.textContent = fmt(sums[k]) + " m";
+      li.append(name, val);
+      list.appendChild(li);
+    });
+  }
+
+  $("prev").addEventListener("click", () => goTo(current - 1));
+  $("next").addEventListener("click", () => goTo(current + 1));
+  $("pageInput").addEventListener("change", e => {
+    const n = parseInt(e.target.value, 10);
+    if (!isNaN(n)) goTo(n); else updateUi();
+  });
+  $("pageInput").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+  $("zoomIn").addEventListener("click", () => setScale(scale * 1.2));
+  $("zoomOut").addEventListener("click", () => setScale(scale / 1.2));
+  $("fit").addEventListener("click", () => pageViews[0] && setScale(fitScale(pageViews[0].page)));
+
+  document.addEventListener("keydown", e => {
+    if (!pdfDoc || app.hidden || /^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); goTo(current + 1); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); goTo(current - 1); }
+    if ((e.ctrlKey || e.metaKey) && (e.key === "+" || e.key === "=")) { e.preventDefault(); setScale(scale * 1.2); }
+    if ((e.ctrlKey || e.metaKey) && e.key === "-") { e.preventDefault(); setScale(scale / 1.2); }
+  });
+})();
+</script>
+</body>
+</html>
