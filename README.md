@@ -6,7 +6,13 @@ It's existence and creation is mainly for my own use and benefit.
 
 Anyone can use, modify and redistribute this code as long as they do not seek payment. (As per GPL v3)
 
-# What can it do ?
+# Why the Github ?
+
+So that I can download from anywhere.
+
+And to use as a note / issue board to improve the tool.
+
+# What can this tool do ?
 
 This software main use is in helping in the completion and response to bid solicitations in the electrical field.
 
